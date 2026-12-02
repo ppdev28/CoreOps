@@ -1,5 +1,19 @@
 # Current State
 
+## Primera versión Linux y APT público — 2026-12-02
+
+CoreOps 0.1.0 publicado para amd64/arm64 desde `v0.1.0` (`1e3dd31`) en
+[GitHub Releases](https://github.com/ppdev28/CoreOps/releases/tag/v0.1.0) y
+[APT HTTPS](https://ppdev28.github.io/CoreOps/apt/). Descargados ambos paquetes
+con APT aislado, huella y dos firmas verificadas y hashes idénticos a los
+artefactos compilados. Arm64 no se ejecutó en hardware.
+
+El servidor Ubuntu está dado de alta con keyring y pin dedicados. APT actualizó
+únicamente CoreOps a 0.1.0 y se confirmó la versión/commit en `/health/live`.
+Se verificaron los hashes de usuarios, configuración y capacidades antes y
+después. Funnel ya estaba habilitado y ambas unidades systemd están activas.
+Los índices publicados caducan el 2026-12-16. [Instalación](installation.md).
+
 ## File sharing con Tailscale Funnel — 2026-12-02
 
 La rama `feature/tailscale-funnel-sharing` parte del checkout limpio de `main`.

@@ -29,9 +29,10 @@ CoreOps is being built around real infrastructure data and real operational acti
 
 ## Current capabilities
 
-System service and private APT packaging are available: [installation and migration](docs/installation.md).
-The `.deb` bundles API/web; runtime does not need Vite, Node or tmux. Public APT
-hosting/signing and the project's distribution license are not configured yet.
+Ubuntu Server packages for amd64 and arm64 are available from the
+[signed CoreOps APT repository](https://ppdev28.github.io/CoreOps/apt/).
+The package bundles the API, web interface and systemd service.
+See [installation and migration](docs/installation.md) for setup and updates.
 
 The repository already contains UI and backend verticals for several infrastructure areas. The most mature real integration is Docker.
 

@@ -1,5 +1,23 @@
 # Codex Handoff
 
+## Publicación APT 0.1.0 — 2026-12-02
+
+APT ya está publicado, registrado en Ubuntu y probado sobre HTTPS. El tag
+`v0.1.0` referencia `1e3dd31`. La rama `gh-pages` publica el directorio
+`apt/` con `.nojekyll`. Reutilizar ese origen y la huella
+`426A89F4BA7E0F74C81ADA593A7E13181B6D65F8`. No regenerar la clave para
+renovar los índices.
+
+En el servidor, la clave de certificación y la subclave de firma están
+protegidas por frase de paso en almacenes GPG separados bajo
+`~/.local/share/coreops-signing/`. El almacén `apt-sign` contiene la subclave
+de publicación. No copiar material privado a GitHub ni a los artefactos.
+La generación local firmada está en `dist/releases/v0.1.0/repository`.
+Conservarla con `--previous` para mantener los paquetes e índices por hash.
+Actualizar sólo el contenido APT del branch `gh-pages` al publicar.
+Valid-Until inicial: **2026-12-16 10:00 UTC**. Renovación manual.
+[Guía](installation.md#repositorio-apt-de-producción--2026-12-02).
+
 ## File sharing con Tailscale Funnel — 2026-12-02
 
 La rama de trabajo es `feature/tailscale-funnel-sharing`, creada desde el checkout

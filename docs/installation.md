@@ -1,6 +1,34 @@
 # Servicio del sistema y repositorio APT
 
-## Estado — 2026-11-23
+## Repositorio APT de producción — 2026-12-02
+
+La versión 0.1.0 para amd64 y arm64 está disponible en el
+[repositorio firmado](https://ppdev28.github.io/CoreOps/apt/) y en
+[GitHub Releases](https://github.com/ppdev28/CoreOps/releases/tag/v0.1.0).
+El repositorio usa HTTPS y la rama `gh-pages` para su contenido estático.
+CoreOps sigue sin declarar una licencia general de redistribución. El paquete
+incluye los avisos de las dependencias en `/usr/share/doc/coreops/licenses/`.
+
+Desde el checkout de CoreOps, con la huella ya verificada por un canal de confianza:
+
+```sh
+sudo python3 scripts/install-from-apt.py \
+  --url https://ppdev28.github.io/CoreOps/apt \
+  --fingerprint 426A89F4BA7E0F74C81ADA593A7E13181B6D65F8
+```
+
+En una instalación nueva, seguir con [la configuración inicial](#instalación-nueva-y-operación).
+En un equipo configurado, las siguientes actualizaciones se pueden aplicar
+desde SSH o consola con `sudo apt update && sudo apt install --only-upgrade coreops`.
+El servidor de integración quedó actualizado a 0.1.0 a través de APT.
+
+Los índices iniciales caducan el **16 de diciembre de 2026 a las 10:00 UTC**.
+Antes de esa fecha, firmar y publicar una nueva generación aunque la versión
+del paquete sea la misma. Conservar los paquetes y los índices por hash
+anteriores con `--previous`. La renovación de firmas requiere la frase de paso
+de la subclave de publicación.
+
+## Estado previo — 2026-11-23
 
 Existe un paquete `coreops` para amd64/arm64, instalador local, migración de la API
 de desarrollo y generador de repositorio APT firmado. El usuario eligió APT propio.
