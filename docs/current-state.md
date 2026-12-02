@@ -1,5 +1,18 @@
 # Current State
 
+## Permisos del host y recuperación operativa — 2026-12-02
+
+La versión 0.1.1 añade lectura libvirt sin socket de escritura, permisos de
+carpetas por ACL para la cuenta CoreOps y una cuenta Linux no root explícita
+para la terminal web. **Updates** distingue la fecha del índice APT y envía la
+actualización del propio CoreOps a SSH. **Containers** permite arrancar o parar
+por lote con confirmación de los nombres visibles seleccionados.
+
+El host confirmó 29 contenedores (3 en ejecución, 26 parados), dos invitados
+libvirt apagados y cero paquetes pendientes tras la actualización del sistema.
+Se dejó al administrador la instalación APT y las capacidades nuevas.
+[Guía de configuración](installation.md#permisos-de-la-instalación-011).
+
 ## Primera versión Linux y APT público — 2026-12-02
 
 CoreOps 0.1.0 publicado para amd64/arm64 desde `v0.1.0` (`1e3dd31`) en

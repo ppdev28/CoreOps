@@ -28,6 +28,33 @@ del paquete sea la misma. Conservar los paquetes y los índices por hash
 anteriores con `--previous`. La renovación de firmas requiere la frase de paso
 de la subclave de publicación.
 
+## Permisos de la instalación 0.1.1
+
+Desde una sesión SSH independiente, sobre una instalación existente:
+
+```sh
+sudo apt update && sudo apt install --only-upgrade coreops
+sudo coreops-setup --terminal-user pepe --files-read-dir /media/devmon --add libvirt
+```
+
+La primera línea actualiza el programa. La segunda es opcional, conserva la
+identidad y las capacidades anteriores, y reinicia únicamente CoreOps.
+Sustituye `pepe` y la ruta por la cuenta y carpeta que autorices en ese host.
+
+- La terminal interactiva del host abre una sesión Bash en el home del usuario
+  seleccionado. Todos los administradores CoreOps podrán operar con los
+  permisos de esa cuenta Linux. `--terminal-user service` recupera la cuenta
+  dedicada en las conexiones nuevas.
+- `--files-read-dir` concede lectura y recorrido de la carpeta exacta a la
+  cuenta dedicada, y sólo recorrido adicional en sus antecesoras si hace falta.
+  Para una carpeta donde quieras subir y borrar archivos, usa
+  `--files-write-dir RUTA`. Las ACL no son recursivas ni se heredan, por lo que
+  deben configurarse en el volumen ya montado y en las subcarpetas que lo
+  requieran. Los sistemas de archivos sin POSIX ACL necesitan permisos de montaje.
+- El inventario de libvirt se conecta en modo de sólo lectura. La capacidad
+  `libvirt` concede al servicio el grupo de gestión existente y habilita las
+  acciones de energía en el panel para operator y admin si el daemon lo permite.
+
 ## Estado previo — 2026-11-23
 
 Existe un paquete `coreops` para amd64/arm64, instalador local, migración de la API

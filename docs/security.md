@@ -10,6 +10,18 @@ Fronteras: navegador/WebView → red/proxy TLS → HTTP/auth → capacidad → a
 
 ## Controles presentes
 
+### Permisos explícitos de host en 0.1.1
+
+Es posible autorizar con ACL el acceso a directorios concretos de Files.
+El cambio requiere la configuración local del host y conserva los permisos
+efectivos de los demás principales. La terminal interactiva puede abrirse con
+una cuenta de login no root seleccionada por el host. La regla delega sólo
+el lanzador a esa identidad, con sesión admin fresca y auditoría durable
+previa. Todos los admins adquieren los derechos de terminal de esa cuenta.
+Libvirt usa conexión de lectura para el inventario y permite habilitar su
+grupo de gestión para acciones operator/admin. Estos cambios mantienen
+el usuario dedicado del API y los permisos existentes hasta su activación.
+
 ### Enlaces públicos de archivos — 2026-12-02
 
 Capacidad opt-in `funnel`. Sólo admin crea, consulta y revoca enlaces; crear o

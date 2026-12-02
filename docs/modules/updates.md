@@ -1,5 +1,15 @@
 # Actualizaciones del sistema
 
+## Índice local y actualización del propio CoreOps — 2026-12-02
+
+La lista indica la fecha del último refresco exitoso cuando APT publica
+`/var/lib/apt/periodic/update-success-stamp`. Una lista vacía se refiere al índice
+local. `coreopsUpdate` informa la versión candidata de CoreOps por separado,
+fuera de la tabla de paquetes del sistema. Se rechazan solicitudes directas
+para CoreOps y las operaciones globales cuando está pendiente su actualización.
+Se pueden seguir seleccionando otros paquetes. Actualizar CoreOps desde SSH
+independiente porque la instalación reinicia la aplicación.
+
 ## Preferencia de lectura de consola — 2026-11-22
 
 La cabecera de Last update operation incluye A−/A+ y tamaño actual. Cambia sólo

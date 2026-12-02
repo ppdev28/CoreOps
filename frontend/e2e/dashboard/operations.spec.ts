@@ -264,3 +264,69 @@ test("Updates surfaces missing host privileges and denies viewer mutations", asy
     page.getByRole("button", { name: "Check now", exact: true }),
   ).toBeDisabled();
 });
+
+test("Updates keeps the CoreOps upgrade outside the running service", async ({
+  page,
+}) => {
+  await mockDashboard(page);
+  await page.route("**/api/v1/updates", (route) =>
+    route.fulfill({
+      json: {
+        capability: { available: true },
+        updatedAt: "2026-12-02T11:00:00Z",
+        indexUpdatedAt: "2026-12-02T10:00:00Z",
+        coreopsUpdate: {
+          package: "coreops",
+          current: "0.1.0",
+          available: "0.1.1",
+          type: "system",
+        },
+        updates: [
+          { package: "openssl", current: "1", available: "2", type: "system" },
+        ],
+        securityCount: 0,
+        systemCount: 1,
+      },
+    }),
+  );
+  await page.goto("/");
+  await page
+    .locator("aside")
+    .getByRole("button", { name: "Updates", exact: true })
+    .click();
+  await expect(
+    page.getByText("CoreOps 0.1.1 available", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/APT index refreshed/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Apply all", exact: true }),
+  ).toBeDisabled();
+});
+
+test("read-only Libvirt inventory remains visible when VM controls lack permission", async ({
+  page,
+}) => {
+  await mockDashboard(page);
+  await page.route("**/api/v1/virtual-machines", (route) =>
+    route.fulfill({
+      json: [
+        {
+          name: "test-guest",
+          state: "shut off",
+          connection: "System",
+          actionsAvailable: false,
+        },
+      ],
+    }),
+  );
+  await page.goto("/");
+  await page
+    .locator("aside")
+    .getByRole("button", { name: "Virtual machines", exact: true })
+    .click();
+  await expect(page.getByText("test-guest", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Run", exact: true }),
+  ).toBeDisabled();
+  await expect(page.getByText(/coreops-setup --add libvirt/)).toBeVisible();
+});

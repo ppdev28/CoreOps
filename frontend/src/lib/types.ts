@@ -225,6 +225,8 @@ export interface UpdateJob {
 }
 export interface UpdatesOverview {
   capability?: { available: boolean; error?: string };
+  indexUpdatedAt?: string;
+  coreopsUpdate?: UpdatePackage;
   updatedAt: string;
   updates: UpdatePackage[];
   securityCount: number;
@@ -234,6 +236,7 @@ export interface VirtualMachine {
   name: string;
   connection: string;
   state: string;
+  actionsAvailable?: boolean;
 }
 export type VirtualMachineAction = "start" | "shutdown";
 export interface Toast {

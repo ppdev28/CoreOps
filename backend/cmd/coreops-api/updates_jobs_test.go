@@ -83,6 +83,11 @@ func TestUpdateJobsAuthenticationConcurrencyDisconnectAndAudit(t *testing.T) {
 			t.Fatal(body, w.Code)
 		}
 	}
+	for _, body := range []string{`{"packages":["coreops"]}`, `{"packages":["coreops:amd64"]}`} {
+		if w := request("POST", "/api/v1/updates/apply", "admin", body); w.Code != 409 {
+			t.Fatal("self update was not refused", w.Code, w.Body.String())
+		}
+	}
 	r := httptest.NewRequest("POST", "/api/v1/updates/apply", strings.NewReader(`{"packages":["openssl"]}`))
 	r.Header.Set("Authorization", "Bearer admin")
 	ctx, cancel := context.WithCancel(r.Context())

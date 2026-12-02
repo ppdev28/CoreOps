@@ -11,11 +11,14 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/ppdev28/CoreOps/backend/internal/adapters/helperpath"
 	"github.com/ppdev28/CoreOps/backend/internal/containers"
 )
 
@@ -183,7 +186,7 @@ func (s *terminalServer) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	if id := r.PathValue("id"); id != "" {
 		session, err = s.containers.Open(ctx, id, hello.Cols, hello.Rows)
 	} else {
-		session, err = openHostTerminal(hello.Cols, hello.Rows)
+		session, err = s.openHost(r, key, hello.Cols, hello.Rows)
 	}
 	if err != nil {
 		record("terminal shell unavailable", 503)
@@ -309,10 +312,67 @@ func (s *terminalServer) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+var terminalUserPattern = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
+
+func terminalDelegate() (string, error) {
+	name := envString("COREOPS_TERMINAL_USER", "")
+	if name == "" {
+		return "", nil
+	}
+	if !terminalUserPattern.MatchString(name) {
+		return "", errors.New("The configured Linux terminal account is invalid")
+	}
+	account, err := user.Lookup(name)
+	if err != nil {
+		return "", errors.New("The configured Linux terminal account is unavailable")
+	}
+	uid, err := strconv.Atoi(account.Uid)
+	if err != nil || uid < 1000 || uid >= 65534 || !filepath.IsAbs(account.HomeDir) || account.HomeDir == "/" {
+		return "", errors.New("The host terminal requires a regular Linux login account")
+	}
+	return name, nil
+}
+
+func (s *terminalServer) openHost(r *http.Request, key string, cols, rows uint16) (containers.TerminalSession, error) {
+	name, err := terminalDelegate()
+	if err != nil {
+		return nil, err
+	}
+	if name == "" {
+		return openHostTerminal(cols, rows)
+	}
+	unlock, err := s.auth.lockState()
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	sess, ok := s.auth.sessions[key]
+	actor, exists := s.auth.users[sess.User]
+	if !ok || !exists || actor.Role != RoleAdmin || !s.auth.now().Before(sess.Expires) {
+		return nil, errors.New("administrator session has expired or been revoked")
+	}
+	if err := s.audit.AppendDurable(AuditEntry{Time: time.Now().UTC(), User: actor.Name, Role: actor.Role,
+		Method: "GET", Path: r.URL.Path, Remote: remoteHost(r), Status: http.StatusProcessing,
+		Detail: "open interactive host terminal as Linux user " + name}); err != nil {
+		return nil, err
+	}
+	return openHostTerminal(cols, rows)
+}
+
 // Start the service account's interactive login shell in its home directory.
 // Do not pass the API's environment (bootstrap credentials, provider tokens) to
 // children. This is still a host shell, with all rights of the service account.
 func terminalCommand() (*exec.Cmd, string, error) {
+	name, err := terminalDelegate()
+	if err != nil {
+		return nil, "", err
+	}
+	if name != "" {
+		cmd := exec.Command("/usr/bin/sudo", "-n", "-H", "-u", name, "--", helperpath.Path("coreops-host-shell"))
+		cmd.Dir = "/"
+		cmd.Env = []string{"PATH=/usr/bin:/bin", "TERM=xterm-256color"}
+		return cmd, name, nil
+	}
 	u, err := user.Current()
 	if err != nil {
 		return nil, "", err
@@ -335,6 +395,17 @@ func terminalCommand() (*exec.Cmd, string, error) {
 func (s *terminalServer) checkTarget(r *http.Request) error {
 	id := r.PathValue("id")
 	if id == "" {
+		name, err := terminalDelegate()
+		if err != nil || name == "" {
+			return err
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "/usr/bin/sudo", "-n", "-l", "-u", name, "--", helperpath.Path("coreops-host-shell"))
+		cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C"}
+		if err := cmd.Run(); err != nil {
+			return errors.New("The Linux terminal account needs the permission installed by coreops-setup --terminal-user")
+		}
 		return nil
 	}
 	if !containers.ValidID(id) || r.URL.RawQuery != "" {

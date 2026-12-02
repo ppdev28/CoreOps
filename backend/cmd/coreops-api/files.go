@@ -138,8 +138,10 @@ func logicalPath(relative string) string {
 func fileError(w http.ResponseWriter, err error) {
 	status, message := http.StatusInternalServerError, "filesystem operation failed"
 	switch {
-	case errors.Is(err, fs.ErrPermission), errors.Is(err, syscall.ELOOP), errors.Unwrap(err) != nil && errors.Unwrap(err).Error() == "path escapes from parent":
-		status, message = http.StatusForbidden, "access denied or unsafe symbolic link"
+	case errors.Is(err, fs.ErrPermission):
+		status, message = http.StatusForbidden, "The CoreOps service account lacks Linux access to this path. Grant access to this directory with coreops-setup --files-read-dir."
+	case errors.Is(err, syscall.ELOOP), errors.Unwrap(err) != nil && errors.Unwrap(err).Error() == "path escapes from parent":
+		status, message = http.StatusForbidden, "This symbolic link is outside the file explorer root or is unsafe."
 	case errors.Is(err, fs.ErrNotExist):
 		status, message = http.StatusNotFound, "file or directory no longer exists"
 	case errors.Is(err, fs.ErrExist):

@@ -70,7 +70,7 @@ for (const format of formats)
         monitoring: "CPU Usage",
         logs: "Backup completed",
         security: "SSH session opened",
-        updates: "System is up to date",
+        updates: "No system updates in the local APT index",
         settings: "CoreOps web app",
       };
       if (id === "terminal")

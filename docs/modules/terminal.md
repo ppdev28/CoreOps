@@ -1,5 +1,16 @@
 # Terminal interactiva
 
+## Cuenta Linux de la terminal del host — 2026-12-02
+
+`coreops-setup --terminal-user USUARIO` permite que todos los administradores
+CoreOps abran Bash como un usuario Linux de login no root. La regla sudoers
+autoriza un lanzador root-owned sin argumentos y sólo bajo la identidad
+configurada. El lanzador entra en el home de la cuenta y construye su propio
+entorno. El API revalida la sesión bajo el bloqueo de identidad y registra la
+intención durable antes de abrir la PTY delegada. `--terminal-user service`
+restablece la cuenta de servicio. Las terminales de contenedor conservan su
+identidad original. [Configuración de Ubuntu](../installation.md#permisos-de-la-instalación-011).
+
 ## Contraseña guardada y pegado explícito — 2026-11-22
 
 La toolbar añade una llave para guardar una contraseña; una vez guardada, la misma

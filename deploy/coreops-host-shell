@@ -1,0 +1,12 @@
+#!/bin/sh
+# Invoked through sudo as a configured human account. The API only supplies a PTY.
+set -eu
+[ "$#" -eq 0 ] || exit 64
+uid=$(/usr/bin/id -u)
+[ "$uid" -ge 1000 ] && [ "$uid" -lt 65534 ] || exit 77
+name=$(/usr/bin/id -un)
+entry=$(/usr/bin/getent passwd "$name")
+home=$(printf '%s\n' "$entry" | /usr/bin/cut -d: -f6)
+case "$home" in /*) [ "$home" != / ] || exit 77 ;; *) exit 77 ;; esac
+cd -- "$home"
+exec /usr/bin/env -i HOME="$home" USER="$name" LOGNAME="$name" SHELL=/bin/bash TERM=xterm-256color COLORTERM=truecolor PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin LC_CTYPE=C.UTF-8 /bin/bash -l

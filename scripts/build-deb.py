@@ -12,7 +12,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 HELPERS = ('coreops-power', 'coreops-security', 'coreops-security-evidence',
-           'coreops-tailscale', 'coreops-funnel', 'coreops-packages', 'coreops-services')
+           'coreops-tailscale', 'coreops-funnel', 'coreops-packages', 'coreops-services', 'coreops-host-shell')
 
 
 def run(args, **kwargs):
@@ -141,7 +141,7 @@ Maintainer: CoreOps maintainers <noreply@github.com>
 Section: admin
 Priority: optional
 Installed-Size: {size}
-Depends: adduser, init-system-helpers, systemd (>= 252), python3 (>= 3.11), sudo, ca-certificates, iproute2, procps, util-linux, bash
+Depends: acl, adduser, init-system-helpers, systemd (>= 252), python3 (>= 3.11), sudo, ca-certificates, iproute2, procps, util-linux, bash
 Suggests: docker.io
 Homepage: https://github.com/ppdev28/CoreOps
 Description: Self-hosted infrastructure control plane

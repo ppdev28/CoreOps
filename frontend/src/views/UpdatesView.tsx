@@ -31,7 +31,12 @@ import { Card, CardHeader, Btn, Th, Td } from "../components/ui";
 function formatUpdatedAt(value: string) {
   if (!value) return "—";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleTimeString();
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : date.toLocaleString(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      });
 }
 function UpdateTable({
   items,
@@ -389,7 +394,9 @@ export default function UpdatesView({
           )}
           <Btn
             onClick={() => confirmApply(true)}
-            disabled={!allowed || busy || !data || total === 0}
+            disabled={
+              !allowed || busy || !data || total === 0 || !!data.coreopsUpdate
+            }
             variant="primary"
             icon={<Check size={11} />}
           >
@@ -540,10 +547,26 @@ export default function UpdatesView({
             fontFamily: "JetBrains Mono,monospace",
           }}
         >
-          Local index read {formatUpdatedAt(data?.updatedAt ?? "")}
+          {data?.indexUpdatedAt
+            ? `APT index refreshed ${formatUpdatedAt(data.indexUpdatedAt)}`
+            : "Last APT index refresh unavailable"}
         </div>
       </div>
 
+      {data?.coreopsUpdate && (
+        <Card style={{ marginBottom: 14 }}>
+          <div style={{ padding: 14 }} role="status">
+            <strong>CoreOps {data.coreopsUpdate.available} available</strong>
+            <p style={{ color: T.textSub, marginTop: 6 }}>
+              Update CoreOps from a separate SSH or console session. You can
+              apply other packages individually here.
+            </p>
+            <code>
+              sudo apt update &amp;&amp; sudo apt install --only-upgrade coreops
+            </code>
+          </div>
+        </Card>
+      )}
       {loading ? (
         <Card>
           <div
@@ -564,7 +587,14 @@ export default function UpdatesView({
         </p>
       ) : total === 0 ? (
         <Card>
-          <div style={{ padding: "42px 20px", textAlign: "center" }}>
+          <div
+            style={{
+              padding: "42px 20px",
+              textAlign: "center",
+              display: "grid",
+              justifyItems: "center",
+            }}
+          >
             <Check size={24} color={T.green} />
             <div
               style={{
@@ -574,10 +604,10 @@ export default function UpdatesView({
                 marginTop: 10,
               }}
             >
-              System is up to date
+              No system updates in the local APT index
             </div>
             <div style={{ fontSize: 11, color: T.textDim, marginTop: 4 }}>
-              No packages are currently marked as upgradable.
+              Use Check now to refresh the package index.
             </div>
           </div>
         </Card>

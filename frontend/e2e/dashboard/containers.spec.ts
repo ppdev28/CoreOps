@@ -106,3 +106,52 @@ test("shared API transport preserves role errors and expires the single session 
     await page.evaluate(() => localStorage.getItem("coreops.session")),
   ).toBeNull();
 });
+
+test("bulk start confirms only visible stopped containers", async ({
+  page,
+}) => {
+  await mockDashboard(page, "healthy", "operator");
+  const targets = [
+    { id: "abcdef123450", name: "nginx" },
+    { id: "abcdef123451", name: "postgres" },
+  ];
+  let dispatched: string[] = [];
+  await page.route("**/api/v1/containers", (route) =>
+    route.fulfill({
+      json: targets.map((target) => ({
+        ...target,
+        image: target.name,
+        state: "exited",
+        status: "Exited (0)",
+        createdAt: 1700000000,
+      })),
+    }),
+  );
+  await page.route("**/api/v1/containers/*/start", (route) => {
+    dispatched.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ json: { ok: true } });
+  });
+  await openContainers(page);
+  await page
+    .getByRole("row")
+    .filter({ hasText: "nginx" })
+    .getByRole("checkbox")
+    .check();
+  await page
+    .getByRole("row")
+    .filter({ hasText: "postgres" })
+    .getByRole("checkbox")
+    .check();
+  await page.getByPlaceholder("Search containers…").fill("nginx");
+  await page.getByRole("button", { name: "Start 1", exact: true }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm.getByText("nginx", { exact: true })).toBeVisible();
+  await expect(confirm.getByText("postgres", { exact: true })).toHaveCount(0);
+  expect(dispatched).toEqual([]);
+  await confirm
+    .getByRole("button", { name: "Start selected", exact: true })
+    .click();
+  await expect
+    .poll(() => dispatched)
+    .toEqual(["/api/v1/containers/abcdef123450/start"]);
+});

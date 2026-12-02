@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -20,11 +21,13 @@ type UpdatePackage struct {
 	Source    string `json:"source,omitempty"`
 }
 type UpdatesOverview struct {
-	UpdatedAt     string            `json:"updatedAt"`
-	Updates       []UpdatePackage   `json:"updates"`
-	SecurityCount int               `json:"securityCount"`
-	SystemCount   int               `json:"systemCount"`
-	Capability    *UpdateCapability `json:"capability,omitempty"`
+	UpdatedAt      string            `json:"updatedAt"`
+	IndexUpdatedAt string            `json:"indexUpdatedAt,omitempty"`
+	CoreOpsUpdate  *UpdatePackage    `json:"coreopsUpdate,omitempty"`
+	Updates        []UpdatePackage   `json:"updates"`
+	SecurityCount  int               `json:"securityCount"`
+	SystemCount    int               `json:"systemCount"`
+	Capability     *UpdateCapability `json:"capability,omitempty"`
 }
 type ApplyUpdatesRequest struct {
 	Packages []string `json:"packages"`
@@ -44,10 +47,17 @@ func collectUpdates(ctx context.Context) (UpdatesOverview, error) {
 		return UpdatesOverview{}, fmt.Errorf("apt list --upgradable: %w", err)
 	}
 	overview := UpdatesOverview{UpdatedAt: time.Now().UTC().Format(time.RFC3339), Updates: []UpdatePackage{}}
+	if index, err := os.Stat("/var/lib/apt/periodic/update-success-stamp"); err == nil {
+		overview.IndexUpdatedAt = index.ModTime().UTC().Format(time.RFC3339)
+	}
 	scanner := bufio.NewScanner(strings.NewReader(out))
 	for scanner.Scan() {
 		update, ok := parseAptUpgradableLine(scanner.Text())
 		if !ok {
+			continue
+		}
+		if isCoreOpsPackage(update.Package) {
+			overview.CoreOpsUpdate = &update
 			continue
 		}
 		overview.Updates = append(overview.Updates, update)
@@ -132,11 +142,22 @@ func (a *API) applyUpdates(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, fmt.Errorf("invalid or duplicate package name"))
 		return
 	}
+	for _, pkg := range packages {
+		if isCoreOpsPackage(pkg) {
+			writeError(w, 409, fmt.Errorf("Update CoreOps from a separate SSH or console session"))
+			return
+		}
+	}
 	action := "apply"
 	if req.All {
 		action = "upgrade"
 	}
 	a.startUpdateJob(w, r, action, packages)
+}
+
+func isCoreOpsPackage(name string) bool {
+	base, _, _ := strings.Cut(name, ":")
+	return base == "coreops"
 }
 
 func uniqueValidPackages(input []string) []string {

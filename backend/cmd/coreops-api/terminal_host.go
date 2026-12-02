@@ -42,7 +42,11 @@ func openHostTerminal(cols, rows uint16) (containers.TerminalSession, error) {
 		return nil, err
 	}
 	host, _ := os.Hostname()
-	s := &hostTerminal{file: file, fd: fd, cmd: cmd, wait: make(chan struct{}), info: containers.TerminalInfo{User: user, Host: host, Shell: cmd.Path}}
+	shell := cmd.Path
+	if cmd.Path == "/usr/bin/sudo" {
+		shell = "/bin/bash"
+	}
+	s := &hostTerminal{file: file, fd: fd, cmd: cmd, wait: make(chan struct{}), info: containers.TerminalInfo{User: user, Host: host, Shell: shell}}
 	go func() { s.exitErr = cmd.Wait(); close(s.wait) }()
 	return s, nil
 }
@@ -67,8 +71,20 @@ func (s *hostTerminal) Close() error {
 		if fg, err := unix.IoctlGetInt(s.fd, unix.TIOCGPGRP); err == nil && fg > 0 {
 			_ = syscall.Kill(-fg, syscall.SIGKILL)
 		}
-		_ = s.cmd.Process.Kill()
-		_ = s.file.Close()
+		if s.cmd.Path == "/usr/bin/sudo" {
+			// Give sudo's monitor a chance to relay HUP to the delegated
+			// process group before falling back to killing the launcher.
+			_ = s.cmd.Process.Signal(syscall.SIGHUP)
+			_ = s.file.Close()
+			select {
+			case <-s.wait:
+			case <-time.After(time.Second):
+				_ = s.cmd.Process.Kill()
+			}
+		} else {
+			_ = s.cmd.Process.Kill()
+			_ = s.file.Close()
+		}
 	}
 	s.mu.Unlock()
 	<-s.wait

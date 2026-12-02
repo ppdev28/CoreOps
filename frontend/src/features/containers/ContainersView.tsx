@@ -334,8 +334,10 @@ export default function ContainersView({
   const [creating, setCreating] = useState(false);
   const canCreate = getSession()?.user.role === "admin";
   const canDelete = canCreate;
+  const canOperate = canCreate || getSession()?.user.role === "operator";
   const actionLocks = useRef(new Set<string>());
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [bulkError, setBulkError] = useState("");
   const [containers, setContainers] = useState<Container[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -420,34 +422,59 @@ export default function ContainersView({
     }
   };
 
-  const executeSelectedStops = async () => {
-    const targets = containers.filter(
+  const selectedTargets = (status: "running" | "stopped") =>
+    rows.filter(
       (c) =>
-        selected.has(c.id) &&
-        c.status === "running" &&
-        !actionLocks.current.has(c.id),
+        selected.has(c.id) && c.status === status && !pendingActions.has(c.id),
     );
-    if (targets.length === 0) return;
+
+  const confirmSelectedAction = (action: "start" | "stop") => {
+    const targets = selectedTargets(action === "start" ? "stopped" : "running");
+    if (!canOperate || targets.length === 0) return;
+    const label = action === "start" ? "Start" : "Stop";
+    onConfirm({
+      title: `${label} ${targets.length} selected containers?`,
+      message: targets.map((container) => container.name).join(", "),
+      action: `${label} selected`,
+      danger: action === "stop",
+      requireConfirmation: true,
+      onConfirm: () => void executeSelectedAction(action, targets),
+    });
+  };
+
+  const executeSelectedAction = async (
+    action: "start" | "stop",
+    confirmed: Container[],
+  ) => {
+    const targets = confirmed.filter((c) => !actionLocks.current.has(c.id));
+    if (!canOperate || targets.length === 0) return;
+    setBulkError("");
     targets.forEach((c) => actionLocks.current.add(c.id));
     setPendingActions((previous) => {
       const next = new Map(previous);
-      targets.forEach((c) => next.set(c.id, "stop"));
+      targets.forEach((c) => next.set(c.id, action));
       return next;
     });
     try {
-      const results = await Promise.allSettled(
-        targets.map((c) => runContainerAction(c.id, "stop")),
-      );
+      const failed: string[] = [];
+      for (let offset = 0; offset < targets.length; offset += 4) {
+        const batch = targets.slice(offset, offset + 4);
+        const results = await Promise.allSettled(
+          batch.map((c) => runContainerAction(c.id, action)),
+        );
+        results.forEach((result, index) => {
+          if (result.status === "rejected") failed.push(batch[index].name);
+        });
+      }
       await refreshAfterAction();
-      const failed = results.filter(
-        (result) => result.status === "rejected",
-      ).length;
-      addToast(
-        failed === 0
-          ? `Stopped ${targets.length} containers`
-          : `Stopped ${targets.length - failed} of ${targets.length} containers`,
-        failed === 0 ? "success" : "error",
-      );
+      if (failed.length) {
+        setBulkError(`Unable to ${action}: ${failed.join(", ")}`);
+      } else {
+        addToast(
+          `${action === "start" ? "Start" : "Stop"} requested for ${targets.length} containers`,
+          "success",
+        );
+      }
     } finally {
       targets.forEach((c) => actionLocks.current.delete(c.id));
       setPendingActions((previous) => {
@@ -455,7 +482,11 @@ export default function ContainersView({
         targets.forEach((c) => next.delete(c.id));
         return next;
       });
-      setSelected(new Set());
+      setSelected((previous) => {
+        const remaining = new Set(previous);
+        targets.forEach((c) => remaining.delete(c.id));
+        return remaining;
+      });
     }
   };
 
@@ -616,6 +647,14 @@ export default function ContainersView({
         </p>
       </div>
 
+      {bulkError && (
+        <p
+          role="alert"
+          style={{ color: T.red, padding: "8px 0", overflowWrap: "anywhere" }}
+        >
+          {bulkError}
+        </p>
+      )}
       {deleteError && (
         <div
           role="alert"
@@ -722,21 +761,21 @@ export default function ContainersView({
         >
           Refresh
         </Btn>
-        {selected.size > 0 && (
+        {canOperate && selectedTargets("stopped").length > 0 && (
           <Btn
-            onClick={() =>
-              onConfirm({
-                title: `Stop ${selected.size} containers?`,
-                message: "All selected running containers will be stopped.",
-                action: "Stop all",
-                danger: true,
-                onConfirm: () => void executeSelectedStops(),
-              })
-            }
+            onClick={() => confirmSelectedAction("start")}
+            icon={<Play size={11} />}
+          >
+            Start {selectedTargets("stopped").length}
+          </Btn>
+        )}
+        {canOperate && selectedTargets("running").length > 0 && (
+          <Btn
+            onClick={() => confirmSelectedAction("stop")}
             variant="danger"
             icon={<Square size={11} />}
           >
-            Stop {selected.size}
+            Stop {selectedTargets("running").length}
           </Btn>
         )}
         {canCreate && (

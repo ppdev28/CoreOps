@@ -7,6 +7,7 @@ import {
   Square,
 } from "lucide-react";
 import { T } from "../lib/tokens";
+import { getSession } from "../lib/auth";
 import { getVirtualMachines, runVirtualMachineAction } from "../lib/api";
 import type {
   ToastType,
@@ -61,10 +62,12 @@ function StateBadge({ machine }: { machine: VirtualMachine }) {
 function MachineRow({
   machine,
   busy,
+  canOperate,
   onAction,
 }: {
   machine: VirtualMachine;
   busy: string | null;
+  canOperate: boolean;
   onAction: (machine: VirtualMachine, action: VirtualMachineAction) => void;
 }) {
   const running = isRunning(machine);
@@ -87,7 +90,9 @@ function MachineRow({
         <Btn
           size="sm"
           variant="secondary"
-          disabled={actionBusy}
+          disabled={
+            actionBusy || !canOperate || machine.actionsAvailable === false
+          }
           onClick={() => onAction(machine, running ? "shutdown" : "start")}
           icon={running ? <Square size={12} /> : <Play size={12} />}
           style={{ borderColor: T.accent, color: T.accent }}
@@ -104,6 +109,8 @@ export default function VirtualMachinesView({
 }: {
   addToast: (message: string, type: ToastType) => void;
 }) {
+  const role = getSession()?.user.role;
+  const canOperate = role === "admin" || role === "operator";
   const [machines, setMachines] = useState<VirtualMachine[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -148,6 +155,7 @@ export default function VirtualMachinesView({
 
   const handleAction = useCallback(
     async (machine: VirtualMachine, action: VirtualMachineAction) => {
+      if (!canOperate || machine.actionsAvailable === false) return;
       setBusy(machine.name);
       try {
         await runVirtualMachineAction(machine.name, action);
@@ -166,7 +174,7 @@ export default function VirtualMachinesView({
         setBusy(null);
       }
     },
-    [addToast, load],
+    [addToast, canOperate, load],
   );
 
   const running = machines.filter(isRunning).length;
@@ -204,6 +212,17 @@ export default function VirtualMachinesView({
         </Btn>
       </div>
 
+      {canOperate &&
+        machines.some((machine) => machine.actionsAvailable === false) && (
+          <p
+            role="status"
+            style={{ fontSize: 12, color: T.textSub, marginBottom: 14 }}
+          >
+            Inventory is available. To start or shut down guests on this host,
+            enable the libvirt capability with{" "}
+            <code>sudo coreops-setup --add libvirt</code>.
+          </p>
+        )}
       <div
         data-layout="content"
         style={{
@@ -373,6 +392,7 @@ export default function VirtualMachinesView({
                     key={machine.name}
                     machine={machine}
                     busy={busy}
+                    canOperate={canOperate}
                     onAction={handleAction}
                   />
                 ))}

@@ -15,6 +15,18 @@ Los administradores pueden usar **Share with Funnel** desde el visor web o
 elegir un archivo en **Tools → File sharing**. La publicación crea una copia
 temporal revocable tras confirmación. [File sharing](file-sharing.md).
 
+## Permisos por carpeta — 2026-12-02
+
+El rol admin autoriza las operaciones de Files. La cuenta Linux del servicio
+necesita además derechos sobre los directorios. La API distingue una denegación
+Linux de un symlink rechazado. `coreops-setup --files-read-dir RUTA` y
+`--files-write-dir RUTA` aplican ACL POSIX puntuales para la cuenta del servicio,
+con recorrido de antecesores cuando sea necesario. Se abren los directorios sin
+seguir symlinks y se comprueba que la máscara no amplíe permisos de terceros.
+Las ACL se aplican al directorio indicado, sin recorrer su contenido ni añadir
+ACL por defecto. Files y File sharing consumen los mismos permisos Linux.
+[Configuración de Ubuntu](../installation.md#permisos-de-la-instalación-011).
+
 ## Visor de archivos — 2026-11-17
 
 Pulsar el nombre de un archivo abre un diálogo de sólo lectura, con cierre Escape,

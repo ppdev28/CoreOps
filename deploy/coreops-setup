@@ -1,6 +1,7 @@
 #!/usr/bin/python3 -I
 """Configure the packaged system service; --dry-run never changes the host."""
 import argparse
+from contextlib import ExitStack
 import fcntl
 import getpass
 import grp
@@ -25,7 +26,8 @@ CONFIG = Path('/etc/coreops')
 DATA = Path('/var/lib/coreops')
 CACHE = Path('/var/cache/coreops')
 HELPERS = Path('/usr/libexec/coreops')
-FEATURES = {'docker', 'journal', 'power', 'security', 'security-timer', 'updates', 'tailscale', 'services', 'funnel'}
+FEATURES = {'docker', 'journal', 'power', 'security', 'security-timer', 'updates', 'tailscale', 'services', 'funnel', 'libvirt'}
+GROUPS = (('docker', 'docker'), ('systemd-journal', 'journal'), ('adm', 'journal'), ('libvirt', 'libvirt'))
 SAFE_ENV = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LANG': 'C', 'LC_ALL': 'C'}
 ROLLBACK = None
 
@@ -123,7 +125,7 @@ def copy_private_tree(source, destination, uid, gid, source_uid=None):
     os.chown(destination, uid, gid)
 
 
-def sudo_policy(features):
+def sudo_policy(features, terminal_user=""):
     commands = []
     if 'power' in features:
         commands += [f'{HELPERS}/coreops-power {a}' for a in ('status', 'poweroff', 'reboot', 'suspend')]
@@ -134,8 +136,12 @@ def sudo_policy(features):
     if 'tailscale' in features: commands += [f'{HELPERS}/coreops-tailscale {a}' for a in ('check', 'apply')]
     if 'funnel' in features: commands += [f'{HELPERS}/coreops-funnel {a}' for a in ('check', 'serve')]
     if 'services' in features: commands += [f'{HELPERS}/coreops-services {a}' for a in ('check', 'apply')]
-    return '# Managed by coreops-setup. No unrestricted commands.\n' + (
-        'coreops ALL=(root) NOPASSWD: ' + ', '.join(commands) + '\n' if commands else '')
+    policy = '# Managed by coreops-setup. No unrestricted root commands.\n'
+    if commands:
+        policy += 'coreops ALL=(root) NOPASSWD: ' + ', '.join(commands) + '\n'
+    if terminal_user:
+        policy += f'coreops ALL=({terminal_user}) NOPASSWD: {HELPERS}/coreops-host-shell ""\n'
+    return policy
 
 
 def env_read(path):
@@ -160,6 +166,104 @@ def env_text(env):
     return '\n'.join(lines) + '\n'
 
 
+def terminal_account(name):
+    if not name:
+        return ''
+    if not re.fullmatch(r'[a-z_][a-z0-9_-]{0,31}', name):
+        raise ValueError('Invalid terminal account name')
+    try:
+        account = pwd.getpwnam(name)
+    except KeyError:
+        raise ValueError('Terminal account does not exist: ' + name) from None
+    if not 1000 <= account.pw_uid < 65534 or account.pw_shell.rsplit('/', 1)[-1] in {'false', 'nologin', ''}:
+        raise ValueError('The terminal target must be an existing unprivileged login account')
+    if not Path(account.pw_dir).is_absolute() or account.pw_dir == '/' or not Path(account.pw_dir).is_dir():
+        raise ValueError('The terminal target needs an existing home directory')
+    return name
+
+
+def files_grants(args):
+    targets = {}
+    for value, rights in ((getattr(args, 'files_read_dir', []), 5),
+                          (getattr(args, 'files_write_dir', []), 7)):
+        for directory in value:
+            path = Path(directory)
+            if not path.is_absolute() or path == Path('/') or '..' in path.parts or path.anchor != '/':
+                raise ValueError('Choose an absolute Files directory below / without traversal')
+            parts = path.parts[1:]
+            for length in range(1, len(parts) + 1):
+                prefix = parts[:length]
+                targets[prefix] = targets.get(prefix, 0) | (rights if prefix == parts else 1)
+    return targets
+
+
+def acl_bits(perms):
+    return sum(bit for flag, bit in (('r', 4), ('w', 2), ('x', 1)) if flag in perms)
+
+
+def acl_permissions(bits):
+    return ''.join(flag if bits & bit else '-' for flag, bit in (('r', 4), ('w', 2), ('x', 1)))
+
+
+def acl_change(entries, st, uid, groups, required):
+    owner = ('user', '')
+    named = ('user', str(uid))
+    own_group = ('group', '')
+    mask = entries.get(('mask', ''), entries[own_group])
+    if st.st_uid == uid:
+        if entries[owner] & required == required:
+            return None
+        return 'u::' + acl_permissions(entries[owner] | required)
+    if named in entries:
+        current = entries[named] & mask
+    else:
+        matches = [permissions for (tag, identifier), permissions in entries.items()
+                   if tag == 'group' and int(identifier or st.st_gid) in groups]
+        if matches:
+            current = 0
+            for match in matches:
+                current |= match & mask
+        else:
+            current = entries[('other', '')]
+    if current & required == required:
+        return None
+    new_mask = mask | current | required
+    added_mask = new_mask & ~mask
+    if any(bits & added_mask for (kind, name), bits in entries.items()
+           if (kind == 'group' or kind == 'user' and name) and (kind, name) != named):
+        raise ValueError('Grant would expand another account or group’s effective ACL; review the existing mask')
+    return f'u:{uid}:{acl_permissions(current | required)},m::{acl_permissions(new_mask)}'
+
+
+def grant_files_access(targets, account):
+    if not targets:
+        return
+    groups = os.getgrouplist(account.pw_name, account.pw_gid)
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    with ExitStack() as stack:
+        root = os.open('/', flags)
+        stack.callback(os.close, root)
+        descriptors = {(): root}
+        changes = []
+        for parts, rights in sorted(targets.items()):
+            fd = os.open(parts[-1], flags, dir_fd=descriptors[parts[:-1]])
+            stack.callback(os.close, fd)
+            descriptors[parts] = fd
+            source = f'/proc/self/fd/{fd}'
+            result = run(['/usr/bin/getfacl', '-acnp', '--', source],
+                         stdout=subprocess.PIPE, text=True, pass_fds=(fd,))
+            rows = (line.split()[0].split(':') for line in result.stdout.splitlines() if line.strip())
+            entries = {(kind, name): acl_bits(permissions) for kind, name, permissions in rows}
+            try:
+                change = acl_change(entries, os.fstat(fd), account.pw_uid, groups, rights)
+            except ValueError as error:
+                raise ValueError('/' + '/'.join(parts) + ': ' + str(error)) from error
+            if change:
+                changes.append((fd, source, change))
+        for fd, source, change in changes:
+            run(['/usr/bin/setfacl', '-n', '-m', change, '--', source], pass_fds=(fd,))
+
+
 def configure(args):
     global ROLLBACK
     features = None if args.enable is None else set(filter(None, args.enable.split(',')))
@@ -167,6 +271,10 @@ def configure(args):
     if args.enable is not None and additions: raise ValueError('Use --enable or --add, not both')
     if features is not None and features - FEATURES: raise ValueError('Unknown capabilities')
     if additions - FEATURES: raise ValueError('Unknown capabilities')
+    targets = files_grants(args)
+    requested_terminal = getattr(args, 'terminal_user', None)
+    if requested_terminal is not None:
+        terminal_account('' if requested_terminal == 'service' else requested_terminal)
     if args.bind: ipaddress.ip_address(args.bind)
     source = process_info(args.migrate_pid) if args.migrate_pid else None
     if source and source['data'] == DATA: raise ValueError('Already uses packaged data; do not migrate onto itself')
@@ -177,6 +285,9 @@ def configure(args):
             'willStopSourceAPI': bool(source), 'capabilities': sorted(features or []),
             'capabilitiesToAdd': sorted(additions), 'preserveExistingCapabilities': features is None,
             'bind': args.bind or 'preserve/default loopback', 'port': args.port,
+            'terminalUser': requested_terminal or 'preserve',
+            'fileGrants': {'/' + '/'.join(path): acl_permissions(rights)
+                           for path, rights in targets.items() if rights != 1},
             'rootRequired': True, 'changesMade': False}, indent=2))
         return
     if os.geteuid() != 0: raise ValueError('Run with sudo; --dry-run works without root')
@@ -199,6 +310,11 @@ def configure(args):
                 imported[key] = regular(Path(value), uid=source['uid'])
                 value = str(CONFIG / 'credentials' / key.lower())
             env[key] = value
+    if requested_terminal == 'service':
+        env.pop('COREOPS_TERMINAL_USER', None)
+    elif requested_terminal:
+        env['COREOPS_TERMINAL_USER'] = requested_terminal
+    terminal_user = terminal_account(env.get('COREOPS_TERMINAL_USER', ''))
     env.update(COREOPS_DATA_DIR=str(DATA), COREOPS_WEB_DIR='/usr/share/coreops/web', COREOPS_TRIVY_CACHE=str(CACHE / 'trivy'))
     if args.bind: env['COREOPS_HOST'] = args.bind
     if args.port: env['COREOPS_PORT'] = str(args.port)
@@ -213,14 +329,17 @@ def configure(args):
             family = socket.AF_INET6 if ':' in host else socket.AF_INET
             with socket.socket(family) as listener: listener.bind((host, port))
     features_file = CONFIG / 'capabilities.json'
-    if features is None: features = set(json.loads(features_file.read_text())) if features_file.exists() else set()
+    previous_features = set(json.loads(features_file.read_text())) if features_file.exists() else set()
+    if previous_features - FEATURES:
+        raise ValueError('Invalid saved capability policy')
+    if features is None: features = previous_features.copy()
     features |= additions
     if features - FEATURES: raise ValueError('Invalid saved capability policy')
-    for group, feature in [('docker', 'docker'), ('systemd-journal', 'journal'), ('adm', 'journal')]:
+    for group, feature in GROUPS:
         if feature in features:
             run(['getent', 'group', group], stdout=subprocess.DEVNULL)
     # Validate all privileged rules before migration; no service operations here.
-    policy = sudo_policy(features)
+    policy = sudo_policy(features, terminal_user)
     with tempfile.NamedTemporaryFile(mode='w') as proposed:
         proposed.write(policy); proposed.flush()
         run(['visudo', '-cf', proposed.name], stdout=subprocess.DEVNULL)
@@ -283,9 +402,10 @@ def configure(args):
     users = json.loads((DATA / 'users.json').read_text())
     if not any(u.get('role') == 'admin' for u in users.values()):
         raise ValueError('The service identity must contain an administrator')
-    for group, feature in [('docker', 'docker'), ('systemd-journal', 'journal'), ('adm', 'journal')]:
+    grant_files_access(targets, account)
+    for group, feature in GROUPS:
         if feature in features: run(['usermod', '-aG', group, 'coreops'])
-        else:
+        elif feature != 'libvirt' or feature in previous_features:
             current = subprocess.check_output(['id', '-nG', 'coreops'], text=True, env=SAFE_ENV).split()
             if group in current: run(['gpasswd', '-d', 'coreops', group], stdout=subprocess.DEVNULL)
     atomic(Path('/etc/sudoers.d/coreops-service'), policy, 0o440)
@@ -347,6 +467,9 @@ def main():
     permissions.add_argument('--add', help='Add capabilities while preserving existing ones: ' + ','.join(sorted(FEATURES)))
     parser.add_argument('--bind', help='Explicit local/private IP; defaults to loopback or preserved configuration')
     parser.add_argument('--port', type=int, choices=range(1024, 65536), metavar='PORT')
+    parser.add_argument('--terminal-user', metavar='USER', help='Use this unprivileged login account for new host terminals; service resets it')
+    parser.add_argument('--files-read-dir', action='append', default=[], metavar='PATH', help='Grant the service account read/traverse ACL on this exact directory')
+    parser.add_argument('--files-write-dir', action='append', default=[], metavar='PATH', help='Grant the service account read/write/traverse ACL on this exact directory')
     parser.add_argument('--admin', help='Create first admin, reading password privately from terminal')
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--rollback-source', type=Path, help='Restore the previous API from a private migration backup')

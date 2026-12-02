@@ -54,6 +54,11 @@ func (aptRunner) Check(ctx context.Context) error {
 	return nil
 }
 func (aptRunner) Run(ctx context.Context, action string, packages []string) (string, error) {
+	for _, pkg := range packages {
+		if isCoreOpsPackage(pkg) {
+			return "", errors.New("Update CoreOps from a separate SSH or console session")
+		}
+	}
 	var name string
 	var args []string
 	if os.Geteuid() == 0 {
@@ -63,6 +68,13 @@ func (aptRunner) Run(ctx context.Context, action string, packages []string) (str
 		case "refresh":
 			args = append(args, "update")
 		case "upgrade":
+			overview, err := collectUpdates(ctx)
+			if err != nil {
+				return "", err
+			}
+			if overview.CoreOpsUpdate != nil {
+				return "", errors.New("Update CoreOps first from a separate SSH or console session, or select other packages individually")
+			}
 			args = append(args, "-y", "--with-new-pkgs", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "upgrade")
 		case "apply":
 			args = append(args, "-y", "--only-upgrade", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "install", "--")
@@ -85,6 +97,8 @@ func (aptRunner) Run(ctx context.Context, action string, packages []string) (str
 	msg := "Package operation failed; inspect its output before retrying"
 	lower := strings.ToLower(out)
 	switch {
+	case strings.Contains(out, "COREOPS_UPDATE_REQUIRES_SSH"):
+		msg = "Update CoreOps first from a separate SSH or console session, or select other packages individually"
 	case strings.Contains(lower, "lock"):
 		msg = "APT/dpkg is busy or could not acquire its lock; wait for the existing package operation. Do not delete lock files"
 	case strings.Contains(lower, "password") || strings.Contains(lower, "permission denied") || strings.Contains(lower, "not allowed"):

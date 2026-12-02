@@ -1,5 +1,15 @@
 # Codex Handoff
 
+## CoreOps 0.1.1 — acceso al host — 2026-12-02
+
+Se mantiene la rama `feature/tailscale-funnel-sharing`. La actualización
+por APT y el ajuste de permisos del host corresponden al administrador.
+[Guía de configuración](installation.md#permisos-de-la-instalación-011).
+El paquete conserva el usuario dedicado y la política persistida. Los flags
+nuevos de `coreops-setup` son opt-in y se ejecutan una vez desde SSH.
+El repositorio firmado mantiene los paquetes 0.1.0 como generación anterior.
+El recuento de Docker que motivó la revisión coincidía con el daemon local.
+
 ## Publicación APT 0.1.0 — 2026-12-02
 
 APT ya está publicado, registrado en Ubuntu y probado sobre HTTPS. El tag

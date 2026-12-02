@@ -8,10 +8,20 @@ shift
 case "$action" in
   check) [ "$#" -eq 0 ] || exit 64; echo 'coreops-packages ready'; exit 0 ;;
   refresh) [ "$#" -eq 0 ] || exit 64; set -- update ;;
-  upgrade) [ "$#" -eq 0 ] || exit 64; set -- -y --with-new-pkgs -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade ;;
+  upgrade)
+    [ "$#" -eq 0 ] || exit 64
+    available=$(/usr/bin/env -i PATH=/usr/bin:/bin HOME=/root LC_ALL=C /usr/bin/apt list --upgradable coreops 2>/dev/null)
+    if printf '%s\n' "$available" | /usr/bin/grep -Eq '^coreops(:[^/]+)?/'; then
+      echo 'COREOPS_UPDATE_REQUIRES_SSH: Update CoreOps from a separate SSH or console session.' >&2
+      exit 65
+    fi
+    set -- -y --with-new-pkgs -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade ;;
   apply)
     [ "$#" -ge 1 ] && [ "$#" -le 100 ] || exit 64
     for package in "$@"; do
+      case "$package" in
+        coreops|coreops:*) echo 'COREOPS_UPDATE_REQUIRES_SSH' >&2; exit 65 ;;
+      esac
       case "$package" in ''|*[!a-zA-Z0-9+_.:-]*|[!a-zA-Z0-9]*) echo 'Invalid package name' >&2; exit 64 ;; esac
     done
     set -- -y --only-upgrade -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold install -- "$@" ;;

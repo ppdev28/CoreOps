@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -56,6 +57,29 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(plan['capabilitiesToAdd'], ['services'])
         self.assertTrue(plan['preserveExistingCapabilities'])
         self.assertFalse(plan['changesMade'])
+
+    def test_host_access_setup_plan_preserves_capabilities(self):
+        plan = self.s.files_grants(SimpleNamespace(files_read_dir=['/media/devmon'],
+                                                   files_write_dir=['/media/devmon/export']))
+        self.assertEqual(plan, {('media',): 1, ('media', 'devmon'): 5,
+                               ('media', 'devmon', 'export'): 7})
+        with self.assertRaises(ValueError):
+            self.s.files_grants(SimpleNamespace(files_read_dir=['/'], files_write_dir=[]))
+        with self.assertRaises(ValueError):
+            self.s.terminal_account('root')
+        rule = self.s.sudo_policy({'libvirt'}, 'test-user')
+        self.assertIn('coreops ALL=(test-user) NOPASSWD: /usr/libexec/coreops/coreops-host-shell ""', rule)
+        self.assertNotIn('ALL=(root)', rule)
+
+    def test_files_acl_grants_only_the_requested_account(self):
+        existing = {('user', ''): 7, ('user', '300'): 5, ('group', ''): 0,
+                    ('mask', ''): 5, ('other', ''): 0}
+        owner = SimpleNamespace(st_uid=0, st_gid=0)
+        self.assertEqual(self.s.acl_change(existing, owner, 102, [125], 5), 'u:102:r-x,m::r-x')
+        self.assertEqual(self.s.acl_change(existing, owner, 102, [125], 7), 'u:102:rwx,m::rwx')
+        existing[('user', '300')] = 7
+        with self.assertRaisesRegex(ValueError, 'expand another'):
+            self.s.acl_change(existing, owner, 102, [125], 7)
 
     def test_copy_preserves_secrets_and_never_changes_source(self):
         source = self.root / 'source'; source.mkdir()
