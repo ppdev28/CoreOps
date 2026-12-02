@@ -9,6 +9,11 @@ El paquete conserva el usuario dedicado y la política persistida. Los flags
 nuevos de `coreops-setup` son opt-in y se ejecutan una vez desde SSH.
 El repositorio firmado mantiene los paquetes 0.1.0 como generación anterior.
 El recuento de Docker que motivó la revisión coincidía con el daemon local.
+La primera generación de 0.1.1 se publicó en `gh-pages` (`31ce2c2`),
+firmada con la misma clave. El tag `v0.1.1` referencia `18c9b31`.
+Dir de la generación firmada: `dist/releases/v0.1.1/repository`.
+Valid-Until: **2026-12-16 11:17 UTC**. APT HTTPS confirmó candidato 0.1.1,
+sin actualizar el paquete instalado en el servidor.
 
 ## Publicación APT 0.1.0 — 2026-12-02
 

@@ -13,6 +13,13 @@ libvirt apagados y cero paquetes pendientes tras la actualización del sistema.
 Se dejó al administrador la instalación APT y las capacidades nuevas.
 [Guía de configuración](installation.md#permisos-de-la-instalación-011).
 
+Validado con Go race/vet/build, 21 escenarios web, paquetes amd64/arm64,
+ACL real en una carpeta desechable y API empaquetada aislada contra Docker,
+libvirt y APT del host. La versión [0.1.1](https://github.com/ppdev28/CoreOps/releases/tag/v0.1.1)
+se descargó en ambas arquitecturas desde APT HTTPS con la clave instalada.
+El servidor sigue en 0.1.0 hasta que el administrador aplique la actualización.
+
+
 ## Primera versión Linux y APT público — 2026-12-02
 
 CoreOps 0.1.0 publicado para amd64/arm64 desde `v0.1.0` (`1e3dd31`) en
