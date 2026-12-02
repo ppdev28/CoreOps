@@ -12,7 +12,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 HELPERS = ('coreops-power', 'coreops-security', 'coreops-security-evidence',
-           'coreops-tailscale', 'coreops-packages', 'coreops-services')
+           'coreops-tailscale', 'coreops-funnel', 'coreops-packages', 'coreops-services')
 
 
 def run(args, **kwargs):
@@ -64,6 +64,7 @@ def build(version, architecture, output, frontend_built=False):
         wrapper.write_text(wrapper.read_text().replace('/usr/local/libexec/', '/usr/libexec/coreops/'))
         copy(ROOT / 'deploy/coreops-setup', '/usr/sbin/coreops-setup', 0o755)
         copy(ROOT / 'deploy/coreops.service', '/usr/lib/systemd/system/coreops.service')
+        copy(ROOT / 'deploy/coreops-funnel.socket', '/usr/lib/systemd/system/coreops-funnel.socket')
         copy(ROOT / 'deploy/debian/coreops.env', '/etc/coreops/coreops.env', 0o600)
         for name in ('postinst', 'prerm', 'postrm'):
             copy(ROOT / 'deploy/debian' / name, '/DEBIAN/' + name, 0o755)
@@ -73,6 +74,7 @@ def build(version, architecture, output, frontend_built=False):
         (doc / 'build-info.json').write_text(json.dumps(metadata, indent=2) + '\n')
         copy(ROOT / 'docs/modules/operations.md', '/usr/share/doc/coreops/modules/operations.md')
         copy(ROOT / 'docs/modules/services.md', '/usr/share/doc/coreops/modules/services.md')
+        copy(ROOT / 'docs/modules/file-sharing.md', '/usr/share/doc/coreops/modules/file-sharing.md')
         copy(ROOT / 'docs/installation.md', '/usr/share/doc/coreops/installation.md')
         copy(ROOT / 'docs/system-install-validation-2026-11-22.md', '/usr/share/doc/coreops/system-install-validation-2026-11-22.md')
         copy(ROOT / 'docs/services-permissions-validation-2026-11-23.md', '/usr/share/doc/coreops/services-permissions-validation-2026-11-23.md')

@@ -12,6 +12,7 @@ import { Capacitor } from "@capacitor/core";
 import { T } from "./lib/tokens";
 import { getSession, subscribeSession, type AuthUser } from "./lib/auth";
 import LoginView from "./views/LoginView";
+import type { ServerFile } from "./lib/files";
 import type { View, ToastType, ConfirmDialog, Toast } from "./lib/types";
 import { ToastStack, ConfirmDialogModal } from "./components/ui";
 import { Sidebar, Header, CommandPalette } from "./components/shell";
@@ -34,6 +35,7 @@ const ApplicationsView = lazyView(() => import("./views/ApplicationsView"));
 const ServicesView = lazyView(() => import("./views/ServicesView"));
 const StorageView = lazyView(() => import("./views/StorageView"));
 const FileExplorerView = lazyView(() => import("./views/FileExplorerView"));
+const SharesView = lazyView(() => import("./views/SharesView"));
 const NetworkView = lazyView(() => import("./views/NetworkView"));
 const VirtualMachinesView = lazyView(
   () => import("./views/VirtualMachinesView"),
@@ -50,15 +52,16 @@ const SettingsView = lazyView(() => import("./views/SettingsView"));
 import { loadWebSettings, subscribeWebSettings } from "./lib/webSettings";
 import type { ContainerTerminalRequest } from "./views/TerminalView";
 
+function viewFromURL() {
+  const view = new URLSearchParams(location.search).get("view");
+  return view === "observability" || view === "shares" ? view : undefined;
+}
+
 function AppShell({ user }: { user: AuthUser }) {
   // The Android shell owns the top bar and drawer when running inside Capacitor.
   // Keep the existing React shell for the browser/PWA so the web app is unchanged.
   const isNative = Capacitor.isNativePlatform();
-  const [view, setView] = useState<View>(() =>
-      new URLSearchParams(location.search).get("view") === "observability"
-        ? "observability"
-        : "dashboard",
-    ),
+  const [view, setView] = useState<View>(() => viewFromURL() ?? "dashboard"),
     [filesVisited, setFilesVisited] = useState(false),
     [collapsed, setCollapsed] = useState(
       () =>
@@ -81,6 +84,7 @@ function AppShell({ user }: { user: AuthUser }) {
     media.addEventListener("change", changed);
     return () => media.removeEventListener("change", changed);
   }, []);
+  const [shareFile, setShareFile] = useState<ServerFile | null>(null);
   const [logContainerId, setLogContainerId] = useState<string | null>(null);
   const [terminalOpened, setTerminalOpened] = useState(false);
   const [containerTerminal, setContainerTerminal] =
@@ -96,19 +100,14 @@ function AppShell({ user }: { user: AuthUser }) {
   useEffect(() => {
     history.replaceState(
       {
-        coreopsView:
-          new URLSearchParams(location.search).get("view") === "observability"
-            ? "observability"
-            : "dashboard",
+        coreopsView: viewFromURL() ?? "dashboard",
       },
       "",
       location.href,
     );
     const handler = () =>
       setView(
-        new URLSearchParams(location.search).get("view") === "observability"
-          ? "observability"
-          : ((history.state?.coreopsView || "dashboard") as View),
+        viewFromURL() ?? ((history.state?.coreopsView || "dashboard") as View),
       );
     window.addEventListener("popstate", handler);
     return () => window.removeEventListener("popstate", handler);
@@ -148,11 +147,13 @@ function AppShell({ user }: { user: AuthUser }) {
     (id: string) => setToasts((prev) => prev.filter((t) => t.id !== id)),
     [],
   );
-  const navigate = useCallback((v: View) => {
+  const navigate = useCallback((v: View, file: ServerFile | null = null) => {
+    if (v === "shares") setShareFile(file);
     if (v === "files") setFilesVisited(true);
     if (v === "logs") setLogContainerId(null);
     const url = new URL(location.href);
-    if (v === "observability") url.searchParams.set("view", v);
+    if (v === "observability" || v === "shares")
+      url.searchParams.set("view", v);
     else url.searchParams.delete("view");
     history.pushState({ coreopsView: v }, "", url);
     setView(v);
@@ -239,6 +240,7 @@ function AppShell({ user }: { user: AuthUser }) {
       >
         {showCmd && (
           <CommandPalette
+            canShare={user.role === "admin"}
             onClose={() => setShowCmd(false)}
             onNavigate={(v) => {
               navigate(v);
@@ -260,6 +262,7 @@ function AppShell({ user }: { user: AuthUser }) {
               style={{ flexShrink: 0, position: "relative" }}
             >
               <Sidebar
+                canShare={user.role === "admin"}
                 view={view}
                 onNavigate={navigate}
                 collapsed={collapsed}
@@ -288,6 +291,7 @@ function AppShell({ user }: { user: AuthUser }) {
                   }}
                 >
                   <Sidebar
+                    canShare={user.role === "admin"}
                     view={view}
                     onNavigate={navigate}
                     collapsed={false}
@@ -399,6 +403,18 @@ function AppShell({ user }: { user: AuthUser }) {
                 )}{" "}
                 {view === "services" && <ServicesView {...shell} />}{" "}
                 {view === "storage" && <StorageView {...shell} />}{" "}
+                {view === "shares" &&
+                  (user.role === "admin" ? (
+                    <SharesView
+                      initialFile={shareFile}
+                      onConfirm={setConfirm}
+                    />
+                  ) : (
+                    <p role="status" style={{ padding: 24 }}>
+                      Administrator access is required to manage public file
+                      links.
+                    </p>
+                  ))}
                 {view === "network" && <NetworkView />}{" "}
                 {view === "virtual-machines" && (
                   <VirtualMachinesView addToast={addToast} />
@@ -434,6 +450,9 @@ function AppShell({ user }: { user: AuthUser }) {
                 >
                   <FileExplorerView
                     active={view === "files"}
+                    onShare={
+                      !isNative ? (file) => navigate("shares", file) : undefined
+                    }
                     onConfirm={setConfirm}
                   />
                 </Suspense>

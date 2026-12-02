@@ -125,6 +125,12 @@ func (a *API) routes(auth *AuthStore, audit *AuditLog) http.Handler {
 	handle("POST /api/v1/services/{name}/stop", RoleOperator, a.serviceAction(auth, audit, "stop"))
 	handle("POST /api/v1/services/{name}/restart", RoleOperator, a.serviceAction(auth, audit, "restart"))
 	handle("GET /api/v1/storage", RoleViewer, a.storage)
+	if a.shares == nil {
+		a.shares = newShareManager(context.Background(), a.files, auth.dir)
+	}
+	handle("GET /api/v1/shares", RoleAdmin, a.shares.list)
+	handle("POST /api/v1/shares", RoleAdmin, a.shares.create(auth, audit))
+	handle("DELETE /api/v1/shares/{id}", RoleAdmin, a.shares.revoke(auth, audit))
 	handle("GET /api/v1/files", RoleAdmin, a.files.list)
 	handle("GET /api/v1/files/preview", RoleAdmin, a.files.preview(auth.dir))
 	handle("DELETE /api/v1/files", RoleAdmin, a.files.remove(auth.dir))

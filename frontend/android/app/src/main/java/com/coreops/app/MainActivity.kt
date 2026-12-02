@@ -89,7 +89,8 @@ class MainActivity : BridgeActivity() {
             "Tools",
             listOf(
                 NativeDestination("terminal", "Terminal", R.drawable.ic_terminal),
-                NativeDestination("files", "Files", R.drawable.ic_files)
+                NativeDestination("files", "Files", R.drawable.ic_files),
+                NativeDestination("shares", "File sharing", R.drawable.ic_share)
             )
         ),
         NavigationSection(

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Copy, Download, FileText, LoaderCircle, X } from "lucide-react";
+import { Copy, Download, FileText, Link2, LoaderCircle, X } from "lucide-react";
 import {
   previewFile,
   fileSize,
@@ -11,11 +11,13 @@ export default function FileViewer({
   file,
   onClose,
   onDownload,
+  onShare,
   downloading,
 }: {
   file: ServerFile;
   onClose: () => void;
   onDownload: () => void;
+  onShare?: () => void;
   downloading: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -101,6 +103,11 @@ export default function FileViewer({
           <button type="button" disabled={downloading} onClick={onDownload}>
             <Download size={16} /> Download
           </button>
+          {onShare && (
+            <button type="button" disabled={!file.version} onClick={onShare}>
+              <Link2 size={16} /> Share with Funnel
+            </button>
+          )}
           {preview?.kind === "text" && (
             <>
               <label>

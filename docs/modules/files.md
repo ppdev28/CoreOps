@@ -11,6 +11,10 @@ servicio. Backend en `files*.go`, cliente `lib/files.ts`, vista persistente
 `FileExplorerView.tsx`; [contrato original](../../backend/README.md#file-explorer).
 Las transferencias/directorio siguen montados al navegar y no suspenden Terminal.
 
+Los administradores pueden usar **Share with Funnel** desde el visor web o
+elegir un archivo en **Tools → File sharing**. La publicación crea una copia
+temporal revocable tras confirmación. [File sharing](file-sharing.md).
+
 ## Visor de archivos — 2026-11-17
 
 Pulsar el nombre de un archivo abre un diálogo de sólo lectura, con cierre Escape,

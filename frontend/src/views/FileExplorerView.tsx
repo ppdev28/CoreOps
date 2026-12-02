@@ -59,9 +59,11 @@ const message = (error: unknown) =>
 export default function FileExplorerView({
   active,
   onConfirm,
+  onShare,
 }: {
   active: boolean;
   onConfirm: (dialog: ConfirmDialog) => void;
+  onShare?: (file: ServerFile) => void;
 }) {
   const admin = getSession()?.user.role === "admin";
   const [path, setPath] = useState("/");
@@ -728,6 +730,14 @@ export default function FileExplorerView({
           file={viewing}
           onClose={() => setViewing(null)}
           onDownload={() => void startDownload(viewing)}
+          onShare={
+            onShare
+              ? () => {
+                  setViewing(null);
+                  onShare(viewing);
+                }
+              : undefined
+          }
           downloading={!!downloading}
         />
       )}

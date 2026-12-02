@@ -12,6 +12,7 @@ Estas guías aplican a las rutas actuales indicadas y a sus futuras extracciones
 | Energía del host | `internal/hostpower`, `adapters/linuxpower`, `host_power.go`, `PowerControls.tsx` | [Centro de control](host-power.md) |
 | Observabilidad | `internal/{observability,telemetry}`, `adapters/prometheus`, `features/observability`, `deploy/observability` | [Observabilidad](observability.md) |
 | Explorador de archivos y visor | `files*.go`, `lib/files.ts`, `FileExplorerView.tsx`, `FileViewer.tsx` | [Archivos](files.md) |
+| Enlaces públicos de archivos | `shares.go`, `SharesView.tsx`, helper opcional | [File sharing](file-sharing.md) |
 | Actualizaciones | `updates*.go`, `UpdatesView.tsx`, helper APT de deploy | [Updates](updates.md) |
 | Históricos del host | `internal/monitoring`, `adapters/sysstat`, `lib/monitoring-history.ts` | [Históricos](monitoring-history.md) |
 | Kubernetes | `kubernetes_*.go`, `KubernetesView.tsx`, `lib/kubernetes.ts` | [Kubernetes](kubernetes.md) |

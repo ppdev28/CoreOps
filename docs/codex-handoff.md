@@ -1,5 +1,23 @@
 # Codex Handoff
 
+## File sharing con Tailscale Funnel — 2026-12-02
+
+La rama de trabajo es `feature/tailscale-funnel-sharing`, creada desde el checkout
+actual de `main`. Revisar [la guía de File sharing](modules/file-sharing.md) para
+contrato, activación y límites de enlaces. La autorización del paquete es
+`--add funnel` y mantiene los permisos previamente configurados. El backend usa
+una copia temporal, y el helper limita el proxy a un socket privado y una sesión
+foreground con revisión de Serve. Todos los enlaces caducan al reiniciar CoreOps.
+
+El host de integración tiene Tailscale 1.104.7, Funnel habilitado y el 10000 libre
+en la comprobación de sólo lectura. La activación del paquete en el servicio
+instalado y una descarga desde Internet siguen pendientes. Evitar migrar otra vez
+la identidad y preservar las rutas Tailscale ya configuradas.
+Artefacto comprobado: `dist/packages/coreops_0.1.0~dev20261202.1_amd64.deb`.
+Desde SSH independiente, ejecutar `python3 scripts/install-system.py --package
+dist/packages/coreops_0.1.0~dev20261202.1_amd64.deb --add funnel`.
+El dry-run reconoce la capacidad y conserva los permisos previos.
+
 ## Entregas registradas en Git — 2026-11-23
 
 El trabajo pendiente desde `5f2d7f4` se ha consolidado en 12 commits por

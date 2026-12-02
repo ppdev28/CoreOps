@@ -28,6 +28,7 @@ import {
   Square,
   MonitorCog,
   FolderOpen,
+  Link2,
 } from "lucide-react";
 import { T } from "../lib/tokens";
 import { ServerSelector } from "./dashboard/ServerSelector";
@@ -88,6 +89,7 @@ const NAV = [
     items: [
       { id: "terminal", label: "Terminal", icon: <Terminal size={14} /> },
       { id: "files", label: "Files", icon: <FolderOpen size={14} /> },
+      { id: "shares", label: "File sharing", icon: <Link2 size={14} /> },
     ],
   },
   {
@@ -105,11 +107,13 @@ const NAV = [
 ];
 
 export function Sidebar({
+  canShare,
   view,
   onNavigate,
   collapsed,
   onToggle,
 }: {
+  canShare: boolean;
   view: View;
   onNavigate: (v: View) => void;
   collapsed: boolean;
@@ -174,6 +178,7 @@ export function Sidebar({
               </div>
             )}
             {sec.items.map((item) => {
+              if (!canShare && item.id === "shares") return null;
               const isActive = active(item.id);
               return (
                 <button
@@ -672,6 +677,12 @@ export function Header({
 
 const CMD_NAV = [
   {
+    label: "File sharing",
+    sub: "Create or revoke public Tailscale Funnel links",
+    view: "shares" as View,
+    icon: <Link2 size={13} />,
+  },
+  {
     label: "Files",
     sub: "Browse, upload and download server files",
     view: "files" as View,
@@ -801,9 +812,11 @@ const CMD_ACTIONS = [
   },
 ];
 export function CommandPalette({
+  canShare,
   onClose,
   onNavigate,
 }: {
+  canShare: boolean;
   onClose: () => void;
   onNavigate: (v: View) => void;
 }) {
@@ -814,7 +827,10 @@ export function CommandPalette({
     inputRef.current?.focus();
   }, []);
   const allItems = [
-    ...CMD_NAV.map((i) => ({ ...i, type: "nav" })),
+    ...CMD_NAV.filter((i) => canShare || i.view !== "shares").map((i) => ({
+      ...i,
+      type: "nav",
+    })),
     ...CMD_ACTIONS.map((i) => ({ ...i, type: "action" })),
   ];
   const filtered = q

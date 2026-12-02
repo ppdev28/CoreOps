@@ -1,0 +1,159 @@
+#!/usr/bin/python3 -I
+"""Publish only the CoreOps download socket in an ephemeral Tailscale session."""
+import http.client
+import json
+import os
+import re
+import select
+import socket
+import stat
+import sys
+import urllib.parse
+
+TAILSCALE = "/run/tailscale/tailscaled.sock"
+DOWNLOAD = "/run/coreops-funnel/download.sock"
+LIMIT = 2 * 1024 * 1024
+PORTS = ("10000", "8443", "443")
+HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}ts\.net")
+
+
+class Unavailable(Exception):
+    pass
+
+
+class LocalAPI(http.client.HTTPConnection):
+    def __init__(self):
+        super().__init__("local-tailscaled.sock", timeout=2)
+
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(TAILSCALE)
+
+
+def verify_socket(path):
+    parent = os.lstat(os.path.dirname(path))
+    target = os.lstat(path)
+    if (parent.st_uid != 0 or not stat.S_ISDIR(parent.st_mode) or parent.st_mode & 0o022
+            or target.st_uid != 0 or not stat.S_ISSOCK(target.st_mode)):
+        raise Unavailable("The required local socket is unsafe.")
+    if path == DOWNLOAD and (parent.st_mode & 0o077 or target.st_mode & 0o077):
+        raise Unavailable("The CoreOps download socket must be private to root.")
+
+
+def call(method, endpoint, payload=None, etag=None):
+    connection = LocalAPI()
+    try:
+        headers = {"Content-Type": "application/json"}
+        if etag is not None:
+            headers["If-Match"] = etag
+        body = None if payload is None else json.dumps(payload).encode()
+        connection.request(method, "/localapi/v0/" + endpoint, body, headers)
+        response = connection.getresponse()
+        data = response.read(LIMIT + 1)
+        if response.status == 412:
+            raise Unavailable("Tailscale configuration changed. Refresh and try again.")
+        if response.status != 200 or len(data) > LIMIT:
+            raise Unavailable("Tailscale rejected the request. Check the daemon and its Serve configuration.")
+        return json.loads(data) if data else None, response.getheader("ETag")
+    finally:
+        connection.close()
+
+
+def available_port(config, allowed):
+    active = [config, *(config.get("Foreground") or {}).values()]
+    for port in PORTS:
+        if port in allowed and all(
+            port not in (entry.get("TCP") or {})
+            and all(key.rsplit(":", 1)[-1] != port
+                    for field in ("Web", "AllowFunnel") for key in (entry.get(field) or {}))
+            for entry in active
+        ):
+            return port
+    raise Unavailable("No permitted Funnel port is free (10000, 8443, 443).")
+
+
+def candidate():
+    status, _ = call("GET", "status?peers=false")
+    node = status.get("Self") or {}
+    hostname = (node.get("DNSName") or "").removesuffix(".")
+    if status.get("BackendState") != "Running" or not HOST.fullmatch(hostname) or len(hostname) > 253:
+        raise Unavailable("Connect Tailscale and enable MagicDNS for this node.")
+    caps = set(node.get("CapMap") or {}) | set(node.get("Capabilities") or [])
+    if not {"https", "funnel"} <= caps:
+        raise Unavailable("Enable HTTPS and grant this node the Funnel attribute in the Tailscale admin console.")
+    allowed = set()
+    for cap in caps:
+        prefix = "https://tailscale.com/cap/funnel-ports?"
+        if cap.startswith(prefix):
+            values = urllib.parse.parse_qs(cap[len(prefix):]).get("ports", [])
+            for value in values:
+                for part in value.split(","):
+                    start, _, end = part.partition("-")
+                    end = end or start
+                    if start.isdecimal() and end.isdecimal():
+                        allowed.update(port for port in PORTS if int(start) <= int(port) <= int(end))
+    prefs, _ = call("GET", "prefs")
+    if prefs.get("ShieldsUp") is not False:
+        raise Unavailable("Turn off Shields Up for this node before using Funnel.")
+    config, etag = call("GET", "serve-config")
+    config = {} if config is None else config
+    if not re.fullmatch(r"[a-f0-9]{64}", etag or ""):
+        raise Unavailable("The Tailscale daemon did not provide a Serve configuration revision.")
+    return hostname, available_port(config, allowed), config, etag
+
+
+def publish(connection):
+    # The watcher must remain open until CoreOps closes stdin. Its session owns
+    # only the added port, so closing it asks tailscaled to remove that mapping.
+    connection.request("GET", "/localapi/v0/watch-ipn-bus?mask=2")
+    response = connection.getresponse()
+    if response.status != 200:
+        raise Unavailable("Tailscale could not open a foreground session.")
+    session = json.loads(response.readline(8192)).get("SessionID")
+    if not isinstance(session, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", session):
+        raise Unavailable("Tailscale did not provide a foreground session ID.")
+    hostname, port, config, etag = candidate()
+    address = f"{hostname}:{port}"
+    sessions = config.get("Foreground") or {}
+    if session in sessions:
+        raise Unavailable("Tailscale foreground session already exists.")
+    sessions[session] = {
+        "TCP": {port: {"HTTPS": True}},
+        "Web": {address: {"Handlers": {"/": {"Proxy": "unix:" + DOWNLOAD}}}},
+        "AllowFunnel": {address: True},
+    }
+    config["Foreground"] = sessions
+    call("POST", "serve-config", config, etag)
+    return "https://" + (hostname if port == "443" else address)
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] not in ("check", "serve") or os.geteuid() != 0:
+        return 64
+    connection = LocalAPI()
+    try:
+        verify_socket(TAILSCALE)
+        verify_socket(DOWNLOAD)
+        if sys.argv[1] == "check":
+            candidate()
+            print(json.dumps({"protocol": 1, "ready": True}), flush=True)
+            return 0
+        public_url = publish(connection)
+        print(json.dumps({"protocol": 1, "url": public_url}), flush=True)
+        while True:
+            readable, _, _ = select.select([sys.stdin, connection.sock], [], [])
+            if sys.stdin in readable or not connection.sock.recv(65536):
+                return 0
+    except Unavailable as error:
+        print(json.dumps({"protocol": 1, "reason": str(error)}), flush=True)
+        return 1
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, http.client.HTTPException):
+        print(json.dumps({"protocol": 1, "reason": "The local Funnel helper could not reach or understand Tailscale."}), flush=True)
+        return 1
+    finally:
+        connection.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

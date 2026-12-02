@@ -1,5 +1,22 @@
 # Current State
 
+## File sharing con Tailscale Funnel — 2026-12-02
+
+La rama `feature/tailscale-funnel-sharing` parte del checkout limpio de `main`.
+La nueva sección admin permite crear, copiar y revocar enlaces HTTPS temporales
+para archivos del servidor. Publica copias por socket Unix dedicado. Se habilita
+con la capacidad opcional `funnel` en el paquete Ubuntu y usa un puerto Funnel
+libre sin cambiar servicios existentes. [Guía](modules/file-sharing.md).
+
+Validado con Go race/vet/build, formato/fronteras/build web y 170 de 172
+pruebas Playwright en la ejecución general. Las otras dos pasaron por separado
+tras actualizar la lista de navegación esperada y repetir la prueba Kubernetes
+de tablet. El paquete `dist/packages/coreops_0.1.0~dev20261202.1_amd64.deb`
+pasó la inspección y arrancó en un directorio aislado. El daemon Tailscale real
+confirmó el puerto 10000 disponible mediante consultas de sólo lectura.
+Quedan pendientes la instalación en el servicio activo, la descarga desde
+Internet y la compilación nativa Android.
+
 ## Consolidación en Git — 2026-11-23
 
 Las entregas pendientes desde `5f2d7f4` quedan registradas en 12 commits sobre

@@ -53,6 +53,7 @@ type API struct {
 	docker          *client.Client
 	terminals       *terminalServer
 	files           *FileExplorer
+	shares          *shareManager
 }
 
 func main() {
@@ -108,6 +109,13 @@ func main() {
 	go api.securityMonitor.Run(ctx)
 	api.securityScans = security.NewScanJobs(ctx, &securityscan.Trivy{Binary: envString("COREOPS_TRIVY_PATH", ""), Cache: envString("COREOPS_TRIVY_CACHE", filepath.Join(dataDir, "trivy-cache")), Docker: docker})
 	audit := NewAuditLog(dataDir)
+	api.shares = newShareManager(ctx, files, auth.dir)
+	if listener, err := inheritedFunnelListener(); err != nil {
+		logger.Warn("file sharing listener unavailable", "error", err)
+	} else if listener != nil {
+		api.shares.listen(listener)
+	}
+	go api.shares.run()
 	web, closeWeb, err := withWeb(api.routes(auth, audit), envString("COREOPS_WEB_DIR", ""))
 	if err != nil {
 		logger.Error("configure web assets", "error", err)

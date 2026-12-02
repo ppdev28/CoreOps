@@ -14,6 +14,7 @@ export type View =
   | "services"
   | "storage"
   | "files"
+  | "shares"
   | "network"
   | "virtual-machines"
   | "observability"

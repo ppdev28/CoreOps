@@ -34,7 +34,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
       - name: Verify installation logic without host mutations
-        run: python3 -B -m unittest scripts/test_packaging.py deploy/test_power_helper.py deploy/test_services_helper.py
+        run: python3 -B -m unittest scripts/test_packaging.py deploy/test_power_helper.py deploy/test_services_helper.py deploy/test_funnel_helper.py
       - name: Build package
         env:
           PACKAGE_VERSION: ${{ inputs.version || '0.1.0~pr' }}

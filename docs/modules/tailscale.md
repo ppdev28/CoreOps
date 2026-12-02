@@ -76,6 +76,9 @@ Refrescar la vista después de instalar. No eludir sudo con Docker ni usar una
 contraseña CoreOps como credencial del sistema. Daemon ausente: instalar/iniciar
 Tailscale mediante la operación normal del host, fuera de este endpoint.
 
+La publicación de archivos se gestiona en **Tools → File sharing**, con permisos
+`funnel` independientes de los de esta pantalla. [File sharing](file-sharing.md).
+
 ## Validación
 
 `go test -race ./...`, vet/build; `python3 -B -m unittest discover -s deploy -p

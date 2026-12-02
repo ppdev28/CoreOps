@@ -15,6 +15,7 @@ ExecStart=/usr/bin/coreops-api
 Restart=on-failure
 RestartSec=3
 TimeoutStopSec=15
+Sockets=coreops-funnel.socket
 StateDirectory=coreops
 StateDirectoryMode=0700
 CacheDirectory=coreops

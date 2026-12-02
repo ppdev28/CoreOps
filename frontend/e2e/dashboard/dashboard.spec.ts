@@ -263,6 +263,7 @@ test("tablet sidebar collapses without changing navigation order", async ({
     "Logs",
     "Terminal",
     "Files",
+    "File sharing",
     "Security",
     "Updates",
     "Settings",

@@ -10,6 +10,18 @@ Fronteras: navegador/WebView → red/proxy TLS → HTTP/auth → capacidad → a
 
 ## Controles presentes
 
+### Enlaces públicos de archivos — 2026-12-02
+
+Capacidad opt-in `funnel`. Sólo admin crea, consulta y revoca enlaces; crear o
+revocar exige sesión fresca e intención durable. Cada enlace contiene un token
+aleatorio y da acceso público a una copia concreta y acotada. El socket privado
+de descarga carece de acceso al router de gestión. El helper sudoers se limita
+a comprobar el daemon y levantar una sesión foreground nueva en un puerto libre
+mediante revisión de configuración. No reusa puertos Serve privados. Los enlaces
+y las copias viven en el proceso, los tokens quedan fuera de audit y las descargas
+pierden acceso al vencer o revocarse. Los destinatarios pueden conservar las copias
+recibidas. [File sharing](modules/file-sharing.md).
+
 ### Endurecimiento aplicado al slice Security — 2026-11-22
 
 Se cierran los hallazgos específicos de la revisión previa: MutationGuard bajo

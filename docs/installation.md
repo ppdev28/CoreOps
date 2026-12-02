@@ -10,6 +10,10 @@ son de validación privada; elegir licencia y revisar avisos de dependencias ant
 de distribuir. No se ha publicado ni hecho push. El usuario ya instaló el servicio
 en el host de trabajo; la actualización requiere sudo interactivo.
 
+Para compartir archivos, añade la capacidad separada `funnel` con
+`--add funnel` después de actualizar a un paquete compatible. La autorización
+se limita al socket de descargas de CoreOps. [File sharing](modules/file-sharing.md).
+
 ## Reparación de Services tras la migración
 
 La versión inicial del servicio dedicado omitía permisos para start/stop/restart;

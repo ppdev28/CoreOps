@@ -1,0 +1,11 @@
+[Unit]
+Description=CoreOps private Funnel download socket
+PartOf=coreops.service
+
+[Socket]
+ListenStream=/run/coreops-funnel/download.sock
+Service=coreops.service
+FileDescriptorName=coreops-funnel
+DirectoryMode=0700
+SocketMode=0600
+RemoveOnStop=yes
