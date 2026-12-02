@@ -15,6 +15,13 @@ El bloqueo de File sharing se reprodujo al comprobar que esa cuenta
 dedicada no podía atravesar `/home/pepe`, mientras el lector sí listaba
 el archivo.
 
+Validado con Go race/vet, 18 escenarios web, paquetes amd64 y arm64 y
+pruebas de los procesos empaquetados con sockets heredados y archivos modo
+000. APT sobre HTTPS confirmó 0.1.3 como candidata y descargó ambas
+arquitecturas con la clave instalada. `ppserver` mantiene 0.1.2 hasta que
+el administrador actualice desde SSH.
+[CoreOps 0.1.3](https://github.com/ppdev28/CoreOps/releases/tag/v0.1.3).
+
 
 ## File Explorer con lectura de todo el host — 2026-12-02
 

@@ -12,6 +12,11 @@ El administrador actualiza por APT desde SSH y puede habilitar la escritura
 una vez con `sudo coreops-setup --add files-system-write`. La auditoría real
 de permisos del resto de módulos está registrada en [estado](current-state.md#permisos-efectivos-del-host-y-file-sharing--2026-12-02).
 
+La release `v0.1.3` referencia `dc69461`. La generación firmada
+`dist/releases/v0.1.3/repository` se publicó en `gh-pages` (`e99a5f2`),
+con Valid-Until **2026-12-16 13:21 UTC**. APT verificó la firma con la
+clave de producción instalada y el contenido de ambos paquetes.
+
 
 ## File Explorer en CoreOps 0.1.2 — 2026-12-02
 
