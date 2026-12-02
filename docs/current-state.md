@@ -9,6 +9,14 @@ para el usuario dedicado. Un proceso de lectura aislado por socket mantiene
 los permisos de escritura y de Funnel bajo el usuario original.
 [Guía](modules/files.md#lectura-de-todo-el-host--2026-12-02).
 
+Validado con Go race/vet/build, 18 escenarios web, paquetes amd64/arm64
+y el binario empaquetado con socket heredado. El lector abrió un directorio
+y un archivo modo 000 en un contenedor desechable con sólo la capacidad de
+lectura. APT HTTPS verificó 0.1.2 y descargó ambas arquitecturas con la clave
+instalada. El servidor mantiene 0.1.1 a la espera de la actualización y
+activación desde SSH por parte del administrador.
+
+
 ## Permisos del host y recuperación operativa — 2026-12-02
 
 La versión 0.1.1 añade lectura libvirt sin socket de escritura, permisos de

@@ -9,6 +9,10 @@ validación de sesión al consumir tickets de un uso. Reusar las unidades y
 [la guía de Files](modules/files.md#lectura-de-todo-el-host--2026-12-02).
 La actualización y la activación del servicio quedan a cargo del administrador
 del servidor, desde SSH independiente.
+La release `v0.1.2` referencia `d4be3e3`. El índice firmado está en
+`dist/releases/v0.1.2/repository`, publicado por `gh-pages` (`7fa4bd0`).
+Valid-Until: **2026-12-16 13:02 UTC**. APT confirmó 0.1.2 como candidato
+y los bytes de ambas arquitecturas contra el repositorio HTTPS.
 
 ## CoreOps 0.1.1 — acceso al host — 2026-12-02
 
