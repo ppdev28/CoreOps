@@ -1,30 +1,30 @@
-Valid-Until: Wed, 16 Dec 2026 10:00:11 +0000
+Valid-Until: Wed, 16 Dec 2026 11:17:00 +0000
 Acquire-By-Hash: yes
 Architectures: amd64 arm64
 Codename: stable
 Components: main
-Date: Wed, 02 Dec 2026 10:00:11 +0000
+Date: Wed, 02 Dec 2026 11:17:00 +0000
 Description: CoreOps signed package repository
 Label: CoreOps
 Origin: CoreOps
 Suite: stable
 MD5Sum:
- e7bd9a5f55396b9231e884846acd0f91              790 main/binary-amd64/Packages
- 798e3ec7c10c6d9d6f780facaa28e722              544 main/binary-amd64/Packages.gz
- aab863f9f0f6cb8ebbb812c7e1245f64              790 main/binary-arm64/Packages
- 8eb76a9456fa83b6669ebee7280bd450              549 main/binary-arm64/Packages.gz
+ 6f453356dabfea332d4dc53877e4bea3             1585 main/binary-amd64/Packages
+ f2e5117546b2d69e2d229694f3706b6b              684 main/binary-amd64/Packages.gz
+ 958c2bc9fc3140f87d47d6f7861bfd4a             1585 main/binary-arm64/Packages
+ 26267f567a92b97c36bdb216846f2efe              684 main/binary-arm64/Packages.gz
 SHA1:
- 3d8e3c5a283c19bec9912636d182a0d9851b3a95              790 main/binary-amd64/Packages
- a5ba29289bc251fb39d0c7ad47e6780ca27f3085              544 main/binary-amd64/Packages.gz
- 5530a3118949873b9e232b39d6eecb3dcbbe28aa              790 main/binary-arm64/Packages
- 84309fb3260915aacda354b970a3393b8cab1968              549 main/binary-arm64/Packages.gz
+ b340921abba1083605216ded0c3d32987ab50d3b             1585 main/binary-amd64/Packages
+ c38e2c61e7b34d461d5d3664a5c9762ede523725              684 main/binary-amd64/Packages.gz
+ a3d2bafd86c46d0a8496eab687b0da0c2c4b3c7f             1585 main/binary-arm64/Packages
+ 0e55c8b2e51f342db2bd1140f9c9d9f6a31f422e              684 main/binary-arm64/Packages.gz
 SHA256:
- d0fd90f33bd8c1206d0e0336f186ddf7a347421a0fcab7b4b9bebf437a5c645c              790 main/binary-amd64/Packages
- 5329efa3d900489226daa70adf3ed4ff1dc56fabfbb99b745a8f2e14db976604              544 main/binary-amd64/Packages.gz
- 7e09aae198f44cc415e9f518bb3bd9fb19d12d8338c4b11dde659b6f372cda14              790 main/binary-arm64/Packages
- 11f4cde2048bdfbc2c4e041207f3adcca7bb289559d103c8430901fda7db95bc              549 main/binary-arm64/Packages.gz
+ d95eb435b9ceae32617dc8570716f4d387997656dc2dcd388358d26585fbd45b             1585 main/binary-amd64/Packages
+ d7087b3fe6ff8ba71f7466f1c7cde4fb3af532300bd02eec152d4583d8a2edf2              684 main/binary-amd64/Packages.gz
+ b24d2ecc2355e95f6bf4851f2e5c74ceb937c1323f2998c9b7d1b4f7492510ed             1585 main/binary-arm64/Packages
+ 952ff037ff1e8ac9501162195f1c6379679ac01890dd3a5264258ae13eb7070c              684 main/binary-arm64/Packages.gz
 SHA512:
- 10577b278f61d44d6af53b0a8d0b96a9a720269342870ec15fac4db496471e6468c894ac375bf7ca3ccde495760e3d9d9ae12fd6419a1b8b85187e1330a97367              790 main/binary-amd64/Packages
- 4b8a27bb1a97b2ad52e7557b6df1e4e85c13c020353d89e0469a37470406ce6ecc946a2b58ab06930fb8b6a50b28c3c320a7c7b5c608893a4de91605469101a9              544 main/binary-amd64/Packages.gz
- 4c2721255305d8bd396f059a2a49a016f6766d943bdddd41c972910b2454d4e737997d67b9b513000badcead193b1623ff65752f74c4b4a01ec1e215f6cee0cb              790 main/binary-arm64/Packages
- f25d211cb2f3476450c5f8e4ae880af60bd539c190c6c638ab8e60e6f3c91f7c62319cb112db61b277bd478ef925676f4fa38164821d6e32eebf23862f1ef375              549 main/binary-arm64/Packages.gz
+ a07d46200516562351f96030d349fef0a42334fa88aa742c8cbc92aa0522a100449477d4cf0a266ea844d83774f8be95676cd595e23602c118c01df5285e0bc5             1585 main/binary-amd64/Packages
+ bea190646b06a13c642cb1febb184547a1653710c7f2d8bcde903add005964df94d2c6b0e32a96c964de1f156d5d5d54f94ea9c965a32eb80973fc914ed2c932              684 main/binary-amd64/Packages.gz
+ 96fd7753fcc0536343260f09bdb91d03b74b05ab0bf1492d51bde7ce482c885f306c6a2cb28b09aed284761f519bde36ee17fb0e0401ba996f8739476e5ae5e2             1585 main/binary-arm64/Packages
+ 0ae1cf7ece8c9d488a34c5149d6e5311289fd6ce30d5d25019bbde65f3497d317b67d55a000b9b32341b3e80aba9362b9d6d2e15567d21a682fea815c2de6efc              684 main/binary-arm64/Packages.gz
