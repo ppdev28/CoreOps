@@ -43,17 +43,21 @@ type systemFilesError struct {
 func (e systemFilesError) Error() string { return e.message }
 
 func newSystemFilesClient(socket string) *systemFilesClient {
+	return &systemFilesClient{client: newSystemFilesHTTPClient(socket, 12*time.Second)}
+}
+
+func newSystemFilesHTTPClient(socket string, responseTimeout time.Duration) *http.Client {
 	dialer := net.Dialer{Timeout: 2 * time.Second}
 	transport := &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return dialer.DialContext(ctx, "unix", socket)
 		},
-		ResponseHeaderTimeout: 12 * time.Second,
+		ResponseHeaderTimeout: responseTimeout,
 		IdleConnTimeout:       15 * time.Second,
 		MaxConnsPerHost:       12,
 	}
-	return &systemFilesClient{client: &http.Client{Transport: transport,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	return &http.Client{Transport: transport,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
 func (c *systemFilesClient) request(ctx context.Context, method, endpoint string, query url.Values, headers http.Header) (*http.Response, error) {
@@ -129,10 +133,13 @@ func (f *FileExplorer) listSystemFiles(w http.ResponseWriter, r *http.Request) {
 		writeSystemFilesError(w, err)
 		return
 	}
-	// Probe the API account, because uploads and deletes never go to the
-	// system reader. This is advisory and never replaces write-time checks.
+	// Report the active writer’s access independently of the read worker.
+	// This is advisory and never replaces write-time checks.
 	writable := false
-	if root, err := f.root.OpenRoot(relative); err == nil {
+	if f.systemWrite != nil {
+		var access struct{ Writable bool }
+		writable = f.systemWrite.json(r.Context(), "/writable", url.Values{"path": {logicalPath(relative)}}, &access) == nil && access.Writable
+	} else if root, err := f.root.OpenRoot(relative); err == nil {
 		defer root.Close()
 		writable = unix.Faccessat(unix.AT_FDCWD, logicalPath(relative), unix.W_OK|unix.R_OK|unix.X_OK, unix.AT_EACCESS) == nil
 	}
@@ -190,11 +197,15 @@ type systemFilesReader struct {
 }
 
 func (s systemFilesReader) open(relative string, directory bool) (*os.File, error) {
+	return s.openWithFlags(relative, directory, 0)
+}
+
+func (s systemFilesReader) openWithFlags(relative string, directory bool, flags uint64) (*os.File, error) {
 	if len(relative) > 4096 {
 		return nil, syscall.ENAMETOOLONG
 	}
 	fd, err := unix.Openat2(int(s.root.Fd()), relative, &unix.OpenHow{
-		Flags:   unix.O_PATH | unix.O_CLOEXEC,
+		Flags:   unix.O_PATH | unix.O_CLOEXEC | flags,
 		Resolve: unix.RESOLVE_IN_ROOT | unix.RESOLVE_NO_MAGICLINKS,
 	})
 	if err != nil {
@@ -262,6 +273,7 @@ func (s systemFilesReader) handler() http.Handler {
 	mux.HandleFunc("GET /download", func(w http.ResponseWriter, r *http.Request) {
 		s.serveFile(w, r, false)
 	})
+	mux.HandleFunc("GET /share-source", s.serveShareSource)
 	slots := make(chan struct{}, 12)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store, private")
@@ -309,13 +321,50 @@ func (s systemFilesReader) serveFile(w http.ResponseWriter, r *http.Request, met
 	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
 }
 
-func runSystemFilesReader() error {
-	listener, err := inheritedUnixListener("coreops-files-read", systemFilesSocket)
+func (s systemFilesReader) serveShareSource(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	relative, err := filePath(q.Get("path"))
+	version := q.Get("version")
+	if err != nil || relative == "." || !validShareHex(version, 64) {
+		writeError(w, 400, errors.New("provide a file from a fresh directory listing"))
+		return
+	}
+	file, err := s.openWithFlags(relative, false, unix.O_NOFOLLOW)
+	if err != nil {
+		fileError(w, err)
+		return
+	}
+	defer file.Close()
+	info, err := checkShareSource(file, systemFilesDataDir, version)
+	if err != nil {
+		writeShareSourceError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("X-Coreops-Share-Size", strconv.FormatInt(info.Size(), 10))
+	w.Header().Set("Last-Modified", info.ModTime().UTC().Format(http.TimeFormat))
+	w.Header().Set("Trailer", shareVerifiedTrailer)
+	// Flush headers before starting disk I/O. Only a complete, verified
+	// stream carries the trailer, including when the file is empty.
+	if err = http.NewResponseController(w).Flush(); err != nil {
+		return
+	}
+	if _, err = io.CopyN(w, file, info.Size()); err == nil && shareSourceUnchanged(file, info, version) {
+		w.Header().Set(shareVerifiedTrailer, version)
+	}
+}
+
+func runSystemFilesWorker(writer bool) error {
+	name, socket := "coreops-files-read", systemFilesSocket
+	if writer {
+		name, socket = "coreops-files-write", systemFilesWriteSocket
+	}
+	listener, err := inheritedUnixListener(name, socket)
 	if err != nil {
 		return err
 	}
 	if listener == nil {
-		return errors.New("system file reader requires its private systemd socket")
+		return errors.New("system file worker requires its private systemd socket")
 	}
 	defer listener.Close()
 	root, err := os.Open("/")
@@ -330,7 +379,11 @@ func runSystemFilesReader() error {
 	defer files.close()
 	files.privateDir = systemFilesDataDir
 	reader := systemFilesReader{root: root, files: files}
-	server := &http.Server{Handler: reader.handler(), ReadHeaderTimeout: 5 * time.Second,
+	handler := reader.handler()
+	if writer {
+		handler = reader.writeHandler()
+	}
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 10 * time.Second, IdleTimeout: 15 * time.Second, WriteTimeout: time.Hour,
 		MaxHeaderBytes: 16 << 10}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

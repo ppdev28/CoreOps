@@ -1,5 +1,21 @@
 # Current State
 
+## Permisos efectivos del host y File sharing — 2026-12-02
+
+CoreOps 0.1.3 usa el lector privilegiado para preparar enlaces Funnel cuando
+`files-system-read` está activo. El nuevo `files-system-write` añade subidas y
+borrado en directorios privados al activarlo una vez por SSH.
+[Instalación](installation.md#acceso-de-administrador-a-archivos-del-host).
+
+En `ppserver` se verificó la configuración efectiva del servicio con el
+paquete 0.1.2 instalado. Docker (29 contenedores), libvirt (dos máquinas),
+journal, helpers de APT, systemd, Tailscale, Funnel, energía y la consulta
+SSHD respondieron con la cuenta del servicio. La terminal delega en `pepe`.
+El bloqueo de File sharing se reprodujo al comprobar que esa cuenta
+dedicada no podía atravesar `/home/pepe`, mientras el lector sí listaba
+el archivo.
+
+
 ## File Explorer con lectura de todo el host — 2026-12-02
 
 CoreOps 0.1.2 ofrece `files-system-read`, activable una vez con

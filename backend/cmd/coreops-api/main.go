@@ -61,9 +61,9 @@ func main() {
 		_ = json.NewEncoder(os.Stdout).Encode(map[string]string{"version": buildVersion, "commit": buildCommit, "helpers": helperpath.Directory})
 		return
 	}
-	if len(os.Args) == 2 && os.Args[1] == "files-reader" {
-		if err := runSystemFilesReader(); err != nil {
-			slog.Error("system file reader failed", "error", err)
+	if len(os.Args) == 2 && (os.Args[1] == "files-reader" || os.Args[1] == "files-writer") {
+		if err := runSystemFilesWorker(os.Args[1] == "files-writer"); err != nil {
+			slog.Error("system file worker failed", "error", err)
 			os.Exit(1)
 		}
 		return
@@ -103,6 +103,9 @@ func main() {
 	defer files.close()
 	if envString("COREOPS_FILES_SYSTEM_READ", "") == "1" && files.rootPath == "/" {
 		files.systemRead = newSystemFilesClient(systemFilesSocket)
+		if envString("COREOPS_FILES_SYSTEM_WRITE", "") == "1" {
+			files.systemWrite = &systemFilesClient{client: newSystemFilesHTTPClient(systemFilesWriteSocket, 0)}
+		}
 	}
 	observabilityService, metricsToken, err := newObservability()
 	if err != nil {

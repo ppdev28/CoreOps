@@ -200,3 +200,60 @@ func TestShareBlocksRolesPrivateFilesAndAuditFailure(t *testing.T) {
 		t.Fatalf("audit failure still published a link: %d %s", w.Code, w.Body)
 	}
 }
+
+func TestShareSystemSnapshotChecksSourceAndCompleteness(t *testing.T) {
+	f, m, _ := shareFixture(t)
+	worker := testSystemFilesWorker(t)
+	f.files.systemRead = testSystemFilesClient(t, worker.handler())
+	original := filepath.Join(worker.files.rootPath, "private file")
+	const contents = "contents only readable by the worker fixture"
+	if err := os.WriteFile(original, []byte(contents), 0600); err != nil {
+		t.Fatal(err)
+	}
+	selection := sharePayload(t, "/private file", original)
+	if w := f.request("POST", "/api/v1/shares", selection, f.token); w.Code != 201 {
+		t.Fatalf("share via system reader: %d %s", w.Code, w.Body)
+	}
+	m.mu.Lock()
+	for _, share := range m.shares {
+		if actual, err := io.ReadAll(io.NewSectionReader(share.file, 0, share.Size)); err != nil || string(actual) != contents {
+			t.Errorf("wrong snapshot: %q, %v", actual, err)
+		}
+	}
+	m.mu.Unlock()
+	empty := filepath.Join(worker.files.rootPath, "empty")
+	if err := os.WriteFile(empty, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if w := f.request("POST", "/api/v1/shares", sharePayload(t, "/empty", empty), f.token); w.Code != 201 {
+		t.Fatalf("share empty file via system reader: %d %s", w.Code, w.Body)
+	}
+	stale := sharePayload(t, "/private file", original)
+	if err := os.WriteFile(original, []byte("changed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if w := f.request("POST", "/api/v1/shares", stale, f.token); w.Code != 409 {
+		t.Fatalf("stale version: %d %s", w.Code, w.Body)
+	}
+	if err := os.Symlink("private file", filepath.Join(worker.files.rootPath, "alias")); err != nil {
+		t.Fatal(err)
+	}
+	if w := f.request("POST", "/api/v1/shares", sharePayload(t, "/alias", original), f.token); w.Code != 400 {
+		t.Fatalf("symbolic link was accepted: %d %s", w.Code, w.Body)
+	}
+	if err := os.Link(original, filepath.Join(worker.files.rootPath, "hardlink")); err != nil {
+		t.Fatal(err)
+	}
+	if w := f.request("POST", "/api/v1/shares", sharePayload(t, "/private file", original), f.token); w.Code != 403 {
+		t.Fatalf("hard-linked original was accepted: %d %s", w.Code, w.Body)
+	}
+	f.files.systemRead = testSystemFilesClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("X-Coreops-Share-Size", "4")
+		w.Header().Set("Last-Modified", time.Now().UTC().Format(http.TimeFormat))
+		w.Header().Set("Trailer", shareVerifiedTrailer)
+		_, _ = io.WriteString(w, "data")
+	}))
+	if w := f.request("POST", "/api/v1/shares", sharePayload(t, "/private file", original), f.token); w.Code != 409 {
+		t.Fatalf("unverified copy was accepted: %d %s", w.Code, w.Body)
+	}
+}

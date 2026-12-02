@@ -133,8 +133,13 @@ func (a *API) routes(auth *AuthStore, audit *AuditLog) http.Handler {
 	handle("DELETE /api/v1/shares/{id}", RoleAdmin, a.shares.revoke(auth, audit))
 	handle("GET /api/v1/files", RoleAdmin, a.files.list)
 	handle("GET /api/v1/files/preview", RoleAdmin, a.files.preview(auth.dir))
-	handle("DELETE /api/v1/files", RoleAdmin, a.files.remove(auth.dir))
-	handle("POST /api/v1/files/upload", RoleAdmin, a.files.upload)
+	if a.files != nil && a.files.systemWrite != nil {
+		handle("DELETE /api/v1/files", RoleAdmin, a.files.mutateSystemFiles(auth, audit, "/delete"))
+		handle("POST /api/v1/files/upload", RoleAdmin, a.files.mutateSystemFiles(auth, audit, "/upload"))
+	} else {
+		handle("DELETE /api/v1/files", RoleAdmin, a.files.remove(auth.dir))
+		handle("POST /api/v1/files/upload", RoleAdmin, a.files.upload)
+	}
 	handle("POST /api/v1/files/download-ticket", RoleAdmin, a.files.downloadTicket)
 	// This endpoint consumes a one-use capability minted by an authenticated admin.
 	mux.HandleFunc("GET /api/v1/files/download", a.files.download(auth))

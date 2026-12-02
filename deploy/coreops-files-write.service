@@ -1,0 +1,23 @@
+[Unit]
+Description=CoreOps system file upload and delete worker
+PartOf=coreops.service
+Requires=coreops-files-write.socket
+After=coreops-files-write.socket
+ConditionPathExists=/etc/coreops/files-system-write
+
+[Service]
+Type=simple
+User=root
+Group=root
+ExecStart=/usr/bin/coreops-api files-writer
+Sockets=coreops-files-write.socket
+CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_FOWNER
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+SystemCallFilter=~open_by_handle_at
+UMask=0077
+TimeoutStopSec=5

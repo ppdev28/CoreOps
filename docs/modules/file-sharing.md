@@ -24,10 +24,10 @@ activos. Los archivos temporales se liberan al cerrar sus descriptores.
    `funnel` para ese nodo en la política del tailnet. Shields Up debe estar
    desactivado. La pantalla muestra el requisito que falta si la comprobación
    del daemon falla.
-3. Elegir archivos que la cuenta `coreops` pueda leer dentro de
-   `COREOPS_FILES_ROOT`. Una carpeta personal de acceso restringido puede requerir
-   que se coloquen los archivos para publicar en un directorio dedicado con
-   permisos de lectura para el servicio.
+3. Elegir un archivo dentro de `COREOPS_FILES_ROOT`. Desde 0.1.3, con
+   `files-system-read` activo, Funnel puede preparar copias de archivos en
+   directorios privados del host. Las instalaciones con raíz acotada usan
+   los permisos de la cuenta `coreops`.
 
 El helper comprueba la política y busca un puerto HTTPS libre entre 10000,
 8443 y 443, en ese orden. Si todos están ocupados o prohibidos muestra el
@@ -43,8 +43,10 @@ de root. El servicio recibe el descriptor para atender descargas. El permiso
 - `GET /api/v1/shares` devuelve `{ready,reason?,shares}`.
 - `POST /api/v1/shares` acepta `{path,version,expiresIn}`. Usa el path y la versión
   del listado Files y devuelve 201 con `{id,name,size,url,expiresAt}`. El archivo
-  debe ser regular, estable durante la copia y legible por el servicio bajo su
-  raíz configurada. Cambios del archivo devuelven 409 y requieren volver a elegirlo.
+  debe ser regular y permanecer estable durante la copia. El lector verifica
+  la versión y los metadatos de cambio del inode. El API exige haber recibido
+  la copia completa y verificada antes de abrir Funnel. Cambios del archivo
+  devuelven 409 y requieren volver a elegirlo.
 - `DELETE /api/v1/shares/{id}` revoca el enlace y devuelve 200 con `{ok:true}`.
   Las tres operaciones requieren admin. Crear y revocar revalidan su sesión bajo
   el bloqueo de identidad y registran una intención durable con el ID del enlace.

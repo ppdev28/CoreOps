@@ -10,14 +10,18 @@ Fronteras: navegador/WebView → red/proxy TLS → HTTP/auth → capacidad → a
 
 ## Controles presentes
 
-### Lectura de archivos de todo el host en 0.1.2
+### Acceso de administrador a archivos del host
 
 El administrador del host puede habilitar explícitamente `files-system-read`.
 El lector separado usa una sola capacidad Linux de lectura y un socket
 Unix, sin acceso público. El gateway aplica el rol admin, sus auditorías y
 tickets de descarga de un uso. Estados privados de CoreOps, enlaces mágicos
-y dispositivos quedan protegidos. Los permisos de escritura y publicación de
-Funnel se mantienen bajo la identidad del proceso principal.
+y dispositivos quedan protegidos. Desde 0.1.3, Funnel utiliza el lector para
+preparar una copia temporal verificada antes de iniciar la publicación.
+`files-system-write` se habilita aparte para subida y borrado desde un socket
+y proceso distintos. El gateway revalida la sesión admin y graba el intento
+antes de despachar una escritura. Las capacidades de lectura y escritura
+aplican a todos los administradores CoreOps de esa instalación.
 [Explorador de archivos](modules/files.md#lectura-de-todo-el-host--2026-12-02).
 
 ### Permisos explícitos de host en 0.1.1

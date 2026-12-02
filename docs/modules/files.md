@@ -31,11 +31,26 @@ ligado a una sesión válida y verifica la versión antes de abrir el flujo.
 Quedan protegidos los directorios privados de identidad y configuración de
 CoreOps, los alias de archivos protegidos conocidos y los enlaces mágicos de
 procfs. Se abren archivos regulares; el modo conserva restricciones del
-kernel y del montaje. Subir, borrar y compartir por Funnel siguen operando con
-los permisos normales del usuario del API. El explorador indica las carpetas
-donde el API dispone de lectura ampliada pero carece de escritura.
+kernel y del montaje. Desde 0.1.3, **File sharing** también puede preparar
+copias de esos archivos. [Detalles de la publicación](file-sharing.md).
 La capacidad amplía el acceso privado al contenido del host para todos los
 administradores CoreOps. [Instalación](../installation.md#lectura-de-todo-el-host).
+
+## Subida y borrado en directorios privados
+
+Con CoreOps 0.1.3, `sudo coreops-setup --add files-system-write` habilita también
+`files-system-read`. Los administradores pueden subir archivos nuevos y borrar
+archivos regulares en directorios privados del host. El explorador consulta los
+permisos del proceso que ejecutará la operación. Las rutas privadas de CoreOps
+siguen protegidas y los volúmenes de sólo lectura conservan sus restricciones.
+
+Un segundo socket Unix da acceso a un proceso dedicado con
+`CAP_DAC_OVERRIDE` y `CAP_FOWNER`. El API revalida el rol y registra la
+autorización en el audit antes de enviar cada subida o borrado. Las subidas
+crean un archivo nuevo con modo 0600 y propietario root. El filesystem debe
+admitir `O_TMPFILE` y enlaces duros para publicar de forma atómica sin
+sobrescribir archivos. El borrado conserva la precondición de versión y el
+límite a archivos regulares.
 
 ## Permisos por carpeta — 2026-12-02
 
@@ -73,9 +88,7 @@ el directorio padre por descriptor dentro de `os.Root` y se desvincula sólo esa
 entrada con `unlinkat(flags=0)`, que nunca hace rmdir aunque la entrada se
 sustituya concurrentemente por un directorio vacío. No se siguen symlinks finales,
 no hay borrado recursivo ni comandos shell.
-Directorios, dispositivos, symlinks y raíz se rechazan. La operación está limitada
-por los permisos reales del servicio; nunca llama a sudo ni elude un filesystem
-read-only. Los archivos activos de identidad, lock y auditoría CoreOps se protegen
+Directorios, dispositivos, symlinks y raíz se rechazan. La operación usa el escritor configurado y respeta los montajes de sólo lectura. Los archivos activos de identidad, lock y auditoría CoreOps se protegen
 también al acceder por hard links.
 
 La UI muestra botón Delete por archivo regular, exige confirmación siempre con

@@ -29,16 +29,17 @@ const maxDirectoryEntries = 50000
 // FileExplorer owns a descriptor-based root. os.Root keeps path resolution inside
 // this directory even when another process changes directories or symlinks.
 type FileExplorer struct {
-	root       *os.Root
-	rootPath   string
-	maxUpload  int64
-	timeout    time.Duration
-	mu         sync.Mutex
-	tickets    map[string]fileTicket
-	stop       chan struct{}
-	previews   chan struct{}
-	privateDir string
-	systemRead *systemFilesClient
+	root        *os.Root
+	rootPath    string
+	maxUpload   int64
+	timeout     time.Duration
+	mu          sync.Mutex
+	tickets     map[string]fileTicket
+	stop        chan struct{}
+	previews    chan struct{}
+	privateDir  string
+	systemRead  *systemFilesClient
+	systemWrite *systemFilesClient
 }
 type fileTicket struct {
 	file    *os.File
@@ -152,6 +153,8 @@ func fileError(w http.ResponseWriter, err error) {
 		status, message = http.StatusForbidden, "CoreOps private state is protected."
 	case errors.Is(err, errSystemFileType):
 		status, message = http.StatusBadRequest, "only regular files are supported"
+	case errors.Is(err, syscall.EROFS):
+		status, message = http.StatusForbidden, "This filesystem is mounted read-only."
 	case errors.Is(err, fs.ErrPermission):
 		status, message = http.StatusForbidden, "Linux denied access to this path."
 	case errors.Is(err, syscall.ELOOP), errors.Is(err, syscall.EXDEV), errors.Unwrap(err) != nil && errors.Unwrap(err).Error() == "path escapes from parent":
@@ -281,6 +284,10 @@ func (f *FileExplorer) listWithDirectory(w http.ResponseWriter, r *http.Request,
 }
 
 func (f *FileExplorer) upload(w http.ResponseWriter, r *http.Request) {
+	f.uploadTo(w, r, f.root.OpenRoot, false)
+}
+
+func (f *FileExplorer) uploadTo(w http.ResponseWriter, r *http.Request, openParent func(string) (*os.Root, error), elevated bool) {
 	relative, err := filePath(r.URL.Query().Get("path"))
 	name := r.URL.Query().Get("name")
 	if err != nil || !fileName(name) {
@@ -298,7 +305,7 @@ func (f *FileExplorer) upload(w http.ResponseWriter, r *http.Request) {
 	}
 	// Pin the destination directory for the entire transfer and publish using
 	// linkat: a completed upload appears atomically and never replaces a file.
-	dir, err := f.root.OpenRoot(relative)
+	dir, err := openParent(relative)
 	if err != nil {
 		fileError(w, err)
 		return
@@ -310,14 +317,31 @@ func (f *FileExplorer) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer dirFile.Close()
+	fd := int(dirFile.Fd())
 	temporary := fileUploadPrefix + randomFileToken()
-	file, err := dir.OpenFile(temporary, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if err != nil {
-		fileError(w, err)
-		return
+	var file *os.File
+	if elevated {
+		// Keep the staging inode unnamed: a user controlling the destination
+		// directory cannot replace it before the privileged link operation.
+		temporaryFD, openErr := unix.Openat(fd, ".", unix.O_TMPFILE|unix.O_WRONLY|unix.O_CLOEXEC, 0600)
+		if errors.Is(openErr, syscall.EOPNOTSUPP) || errors.Is(openErr, syscall.EINVAL) {
+			writeError(w, 409, errors.New("this filesystem does not support safe system-wide uploads"))
+			return
+		}
+		if openErr != nil {
+			fileError(w, openErr)
+			return
+		}
+		file = os.NewFile(uintptr(temporaryFD), name)
+	} else {
+		file, err = dir.OpenFile(temporary, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if err != nil {
+			fileError(w, err)
+			return
+		}
+		defer dir.Remove(temporary)
 	}
 	defer file.Close()
-	defer dir.Remove(temporary)
 	controller := http.NewResponseController(w)
 	_ = controller.SetReadDeadline(time.Now().Add(f.timeout))
 	_ = controller.SetWriteDeadline(time.Now().Add(f.timeout))
@@ -341,12 +365,14 @@ func (f *FileExplorer) upload(w http.ResponseWriter, r *http.Request) {
 		fileError(w, err)
 		return
 	}
-	if err = file.Close(); err != nil {
-		fileError(w, err)
-		return
+	if elevated {
+		// Following this procfs link links the pinned inode. The destination
+		// still uses a no-replacement link and a pinned directory descriptor.
+		err = unix.Linkat(unix.AT_FDCWD, "/proc/self/fd/"+strconv.FormatUint(uint64(file.Fd()), 10), fd, name, unix.AT_SYMLINK_FOLLOW)
+	} else if err = file.Close(); err == nil {
+		err = unix.Linkat(fd, temporary, fd, name, 0)
 	}
-	fd := int(dirFile.Fd())
-	if err = unix.Linkat(fd, temporary, fd, name, 0); err != nil {
+	if err != nil {
 		fileError(w, err)
 		return
 	}

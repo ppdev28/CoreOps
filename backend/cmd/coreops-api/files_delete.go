@@ -31,6 +31,12 @@ func fileVersion(info fs.FileInfo) string {
 	return hex.EncodeToString(sum[:])
 }
 func (f *FileExplorer) remove(dataDir string) http.HandlerFunc {
+	return f.removeFrom(dataDir, func(relative string) (*os.Root, error) {
+		return f.root.OpenRoot(relative)
+	})
+}
+
+func (f *FileExplorer) removeFrom(dataDir string, openParent func(string) (*os.Root, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		var req struct {
@@ -51,7 +57,7 @@ func (f *FileExplorer) remove(dataDir string) http.HandlerFunc {
 		setAuditDetail(r, "delete file "+logicalPath(relative))
 		// Pin the parent descriptor before inspection/unlink so ancestor renames cannot
 		// redirect deletion. os.Root also rejects symlink escapes from a custom root.
-		parent, err := f.root.OpenRoot(path.Dir(relative))
+		parent, err := openParent(path.Dir(relative))
 		if err != nil {
 			fileError(w, err)
 			return

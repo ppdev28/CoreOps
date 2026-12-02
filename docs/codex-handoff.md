@@ -1,5 +1,18 @@
 # Codex Handoff
 
+## Archivos y permisos del host en CoreOps 0.1.3 — 2026-12-02
+
+El lector de Files prepara la fuente para Funnel, comprobando la versión y
+estabilidad del inode antes de verificar la copia que conserva el API. El
+escritor opt-in tiene su propia unidad y socket. Mantener el API bajo la
+cuenta dedicada y filtrar las operaciones privilegiadas por rol.
+[Guía de archivos](modules/files.md#subida-y-borrado-en-directorios-privados).
+
+El administrador actualiza por APT desde SSH y puede habilitar la escritura
+una vez con `sudo coreops-setup --add files-system-write`. La auditoría real
+de permisos del resto de módulos está registrada en [estado](current-state.md#permisos-efectivos-del-host-y-file-sharing--2026-12-02).
+
+
 ## File Explorer en CoreOps 0.1.2 — 2026-12-02
 
 La capacidad opt-in `files-system-read` requiere la raíz `/` y abre un

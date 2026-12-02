@@ -28,7 +28,21 @@ del paquete sea la misma. Conservar los paquetes y los índices por hash
 anteriores con `--previous`. La renovación de firmas requiere la frase de paso
 de la subclave de publicación.
 
-## Lectura de todo el host
+## Acceso de administrador a archivos del host
+
+Con CoreOps 0.1.3, la capacidad `files-system-read` existente sirve también
+para preparar enlaces de File sharing. Para habilitar subidas y borrado en
+directorios privados, ejecutar una vez desde SSH:
+
+```sh
+sudo apt update && sudo apt install --only-upgrade coreops
+sudo coreops-setup --add files-system-write
+```
+
+La segunda orden incluye la lectura y conserva las capacidades previas. La
+escritura se concede a todos los administradores CoreOps. [Operaciones admitidas](modules/files.md#subida-y-borrado-en-directorios-privados).
+
+### Lectura de todo el host
 
 Instala CoreOps 0.1.2 o posterior y activa el acceso una vez desde una sesión
 SSH independiente:

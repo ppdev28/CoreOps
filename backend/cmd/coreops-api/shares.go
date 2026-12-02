@@ -10,6 +10,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -252,9 +253,11 @@ func (m *shareManager) create(auth *AuthStore, audit *AuditLog) http.HandlerFunc
 			return
 		}
 
-		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
-		defer cancel()
-		file, info := m.copyShare(ctx, w, relative, input.Version)
+		prepareTimeout := min(m.files.timeout, time.Hour)
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(prepareTimeout + 30*time.Second))
+		prepare, cancelPrepare := context.WithTimeout(r.Context(), prepareTimeout)
+		file, size, modified := m.copyShare(prepare, w, relative, input.Version)
+		cancelPrepare()
 		if file == nil {
 			return
 		}
@@ -265,6 +268,8 @@ func (m *shareManager) create(auth *AuthStore, audit *AuditLog) http.HandlerFunc
 			}
 		}()
 
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		defer cancel()
 		id, token := randomFileToken()[:32], randomFileToken()
 		setAuditDetail(r, "create public file link id="+id)
 		var share *fileShare
@@ -273,7 +278,7 @@ func (m *shareManager) create(auth *AuthStore, audit *AuditLog) http.HandlerFunc
 			m.mu.Lock()
 			defer m.mu.Unlock()
 			m.expireLocked(time.Now())
-			if len(m.shares) >= maxShares || m.bytes+info.Size() > maxShareDisk {
+			if len(m.shares) >= maxShares || m.bytes+size > maxShareDisk {
 				return errShareCapacity
 			}
 			if !m.serving {
@@ -301,9 +306,9 @@ func (m *shareManager) create(auth *AuthStore, audit *AuditLog) http.HandlerFunc
 			expires := time.Now().Add(time.Duration(input.ExpiresIn) * time.Second).UTC()
 			shareCtx, closeShare := context.WithDeadline(m.ctx, expires)
 			share = &fileShare{
-				ID: id, Name: path.Base(relative), Size: info.Size(),
+				ID: id, Name: path.Base(relative), Size: size,
 				URL: m.tunnel.url + "/download/" + id + "/" + token, ExpiresAt: expires,
-				token: token, file: file, modified: info.ModTime(), ctx: shareCtx, cancel: closeShare,
+				token: token, file: file, modified: modified, ctx: shareCtx, cancel: closeShare,
 			}
 			m.shares[id] = share
 			m.bytes += share.Size
@@ -348,81 +353,145 @@ func validShareHex(s string, size int) bool {
 	return err == nil
 }
 
-func (m *shareManager) copyShare(ctx context.Context, w http.ResponseWriter, relative, version string) (*os.File, os.FileInfo) {
-	source, err := m.files.openPreview(relative)
-	if err != nil {
-		fileError(w, err)
-		return nil, nil
-	}
-	defer source.Close()
+// A source provides a bounded stream and a final check that the original
+// inode stayed unchanged during the copy. A remote source verifies this in
+// the read worker, which is the only process that can open the original.
+type shareSource struct {
+	io.ReadCloser
+	size      int64
+	modified  time.Time
+	unchanged func() bool
+}
+
+const shareVerifiedTrailer = "X-Coreops-Share-Verified"
+
+var errShareChanged = errors.New("file changed while preparing the link; refresh the folder before sharing")
+
+func checkShareSource(source *os.File, dataDir, version string) (os.FileInfo, error) {
 	info, err := source.Stat()
 	if err != nil {
-		fileError(w, err)
-		return nil, nil
+		return nil, err
 	}
 	if !info.Mode().IsRegular() {
-		writeError(w, 400, errors.New("only regular files can be shared"))
-		return nil, nil
+		return nil, errSystemFileType
 	}
 	sourcePath, err := os.Readlink("/proc/self/fd/" + strconv.FormatUint(uint64(source.Fd()), 10))
-	if err != nil || m.protected(sourcePath) || info.Sys().(*syscall.Stat_t).Nlink != 1 {
-		writeError(w, 403, errors.New("CoreOps private files and files with hard links cannot be shared"))
-		return nil, nil
+	if err != nil || shareProtected(sourcePath, dataDir) || info.Sys().(*syscall.Stat_t).Nlink != 1 {
+		return nil, systemFilesError{403, "CoreOps private files and files with hard links cannot be shared"}
 	}
 	if fileVersion(info) != version {
-		writeError(w, 409, errors.New("file changed since it was listed; refresh the folder before sharing"))
-		return nil, nil
+		return nil, systemFilesError{409, "file changed since it was listed; refresh the folder before sharing"}
 	}
 	if info.Size() > maxShareSize {
-		writeError(w, 413, errors.New("file exceeds the 2 GiB limit for public links"))
-		return nil, nil
+		return nil, systemFilesError{413, "file exceeds the 2 GiB limit for public links"}
 	}
+	return info, nil
+}
+
+func shareSourceUnchanged(source *os.File, before os.FileInfo, version string) bool {
+	after, err := source.Stat()
+	return err == nil && fileVersion(after) == version &&
+		after.Sys().(*syscall.Stat_t).Ctim == before.Sys().(*syscall.Stat_t).Ctim
+}
+
+func (m *shareManager) openShareSource(ctx context.Context, relative, version string) (shareSource, error) {
+	if m.files.systemRead != nil {
+		query := url.Values{"path": {logicalPath(relative)}, "version": {version}}
+		reply, err := m.files.systemRead.request(ctx, http.MethodGet, "/share-source", query, nil)
+		if err != nil {
+			return shareSource{}, err
+		}
+		size, sizeErr := strconv.ParseInt(reply.Header.Get("X-Coreops-Share-Size"), 10, 64)
+		modified, dateErr := http.ParseTime(reply.Header.Get("Last-Modified"))
+		if sizeErr != nil || dateErr != nil || size < 0 || size > maxShareSize {
+			reply.Body.Close()
+			return shareSource{}, errSystemFilesUnavailable
+		}
+		return shareSource{reply.Body, size, modified, func() bool {
+			// HTTP trailers are populated only after reading through EOF.
+			var extra [1]byte
+			n, err := reply.Body.Read(extra[:])
+			return n == 0 && err == io.EOF && reply.Trailer.Get(shareVerifiedTrailer) == version
+		}}, nil
+	}
+	source, err := m.files.openPreview(relative)
+	if err != nil {
+		if errors.Is(err, os.ErrPermission) && m.files.rootPath == "/" {
+			return shareSource{}, systemFilesError{403, "The service cannot read this file. Enable files-system-read with coreops-setup to share protected files."}
+		}
+		return shareSource{}, err
+	}
+	info, err := checkShareSource(source, m.dataDir, version)
+	if err != nil {
+		source.Close()
+		return shareSource{}, err
+	}
+	return shareSource{source, info.Size(), info.ModTime(), func() bool {
+		return shareSourceUnchanged(source, info, version)
+	}}, nil
+}
+
+func (m *shareManager) copyShare(ctx context.Context, w http.ResponseWriter, relative, version string) (*os.File, int64, time.Time) {
+	source, err := m.openShareSource(ctx, relative, version)
+	if err != nil {
+		writeShareSourceError(w, err)
+		return nil, 0, time.Time{}
+	}
+	defer source.Close()
 	m.mu.Lock()
 	m.expireLocked(time.Now())
 	serving := m.serving
-	full := len(m.shares) >= maxShares || m.bytes+info.Size() > maxShareDisk
+	full := len(m.shares) >= maxShares || m.bytes+source.size > maxShareDisk
 	m.mu.Unlock()
 	if !serving {
 		writeError(w, 503, errShareListener)
-		return nil, nil
+		return nil, 0, time.Time{}
 	}
 	if full {
 		writeError(w, 409, errShareCapacity)
-		return nil, nil
+		return nil, 0, time.Time{}
 	}
 
 	copy, err := os.CreateTemp(m.dataDir, fileUploadPrefix+"share-")
 	if err != nil {
 		fileError(w, err)
-		return nil, nil
+		return nil, 0, time.Time{}
 	}
 	if err = os.Remove(copy.Name()); err != nil {
 		copy.Close()
 		fileError(w, err)
-		return nil, nil
+		return nil, 0, time.Time{}
 	}
-	if _, err = io.CopyN(copy, &shareReader{ctx, source}, info.Size()); err != nil {
+	if _, err = io.CopyN(copy, &shareReader{ctx, source}, source.size); err != nil {
 		copy.Close()
 		if errors.Is(err, io.EOF) {
-			writeError(w, 409, errors.New("file changed while preparing the link"))
+			writeError(w, 409, errShareChanged)
 		} else if ctx.Err() != nil {
 			writeError(w, 503, errors.New("preparing the file timed out"))
 		} else {
 			fileError(w, err)
 		}
-		return nil, nil
+		return nil, 0, time.Time{}
 	}
-	after, err := source.Stat()
-	if err != nil || fileVersion(after) != version || after.Sys().(*syscall.Stat_t).Ctim != info.Sys().(*syscall.Stat_t).Ctim {
+	if !source.unchanged() {
 		copy.Close()
-		writeError(w, 409, errors.New("file changed while preparing the link; refresh the folder before sharing"))
-		return nil, nil
+		writeError(w, 409, errShareChanged)
+		return nil, 0, time.Time{}
 	}
-	return copy, info
+	return copy, source.size, source.modified
 }
 
-func (m *shareManager) protected(source string) bool {
-	for _, dir := range []string{m.dataDir, "/etc/coreops", filepath.Dir(funnelSocket)} {
+func writeShareSourceError(w http.ResponseWriter, err error) {
+	var report systemFilesError
+	if errors.As(err, &report) || errors.Is(err, errSystemFilesUnavailable) {
+		writeSystemFilesError(w, err)
+		return
+	}
+	fileError(w, err)
+}
+
+func shareProtected(source, dataDir string) bool {
+	for _, dir := range []string{dataDir, "/etc/coreops", filepath.Dir(funnelSocket)} {
 		absolute, err := filepath.Abs(dir)
 		if err != nil {
 			return true

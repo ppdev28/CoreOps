@@ -1,0 +1,14 @@
+[Unit]
+Description=CoreOps system files private write socket
+PartOf=coreops.service
+ConditionPathExists=/etc/coreops/files-system-write
+
+[Socket]
+ListenStream=/run/coreops-files-write/write.sock
+Service=coreops-files-write.service
+FileDescriptorName=coreops-files-write
+DirectoryMode=0755
+SocketMode=0660
+SocketUser=root
+SocketGroup=coreops
+RemoveOnStop=yes

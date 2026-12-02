@@ -191,3 +191,34 @@ func TestSystemReaderWithLinuxReadCapability(t *testing.T) {
 		t.Fatal("read capability unexpectedly bypassed write permission")
 	}
 }
+
+func testSystemFilesWorker(t *testing.T) systemFilesReader {
+	t.Helper()
+	directory := t.TempDir()
+	root, err := os.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { root.Close() })
+	files, err := newFileExplorer(directory, 1, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(files.close)
+	return systemFilesReader{root: root, files: files}
+}
+
+func testSystemFilesClient(t *testing.T, handler http.Handler) *systemFilesClient {
+	t.Helper()
+	socket := filepath.Join(t.TempDir(), "io")
+	listener, err := net.Listen("unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &http.Server{Handler: handler}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { server.Close() })
+	client := newSystemFilesClient(socket)
+	t.Cleanup(client.client.CloseIdleConnections)
+	return client
+}
