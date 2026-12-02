@@ -133,20 +133,20 @@ func (m *shareManager) expireLocked(now time.Time) {
 
 // The packaged service inherits a socket created by systemd in a root-owned
 // directory. The API account can accept requests but cannot retarget the proxy.
-func inheritedFunnelListener() (net.Listener, error) {
+func inheritedUnixListener(name, socket string) (net.Listener, error) {
 	if os.Getenv("LISTEN_PID") != strconv.Itoa(os.Getpid()) || os.Getenv("LISTEN_FDS") != "1" ||
-		os.Getenv("LISTEN_FDNAMES") != "coreops-funnel" {
+		os.Getenv("LISTEN_FDNAMES") != name {
 		return nil, nil
 	}
-	fd := os.NewFile(3, "coreops-funnel")
+	fd := os.NewFile(3, name)
 	defer fd.Close()
 	listener, err := net.FileListener(fd)
 	if err != nil {
 		return nil, err
 	}
-	if listener.Addr().Network() != "unix" || listener.Addr().String() != funnelSocket {
+	if listener.Addr().Network() != "unix" || listener.Addr().String() != socket {
 		listener.Close()
-		return nil, errors.New("unexpected listener for Funnel file sharing")
+		return nil, errors.New("unexpected inherited CoreOps Unix listener")
 	}
 	return listener, nil
 }

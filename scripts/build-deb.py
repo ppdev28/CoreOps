@@ -113,6 +113,8 @@ def build(version, architecture, output, frontend_built=False):
         copy(ROOT / 'deploy/coreops-setup', '/usr/sbin/coreops-setup', 0o755)
         copy(ROOT / 'deploy/coreops.service', '/usr/lib/systemd/system/coreops.service')
         copy(ROOT / 'deploy/coreops-funnel.socket', '/usr/lib/systemd/system/coreops-funnel.socket')
+        copy(ROOT / 'deploy/coreops-files-read.socket', '/usr/lib/systemd/system/coreops-files-read.socket')
+        copy(ROOT / 'deploy/coreops-files-read.service', '/usr/lib/systemd/system/coreops-files-read.service')
         copy(ROOT / 'deploy/debian/coreops.env', '/etc/coreops/coreops.env', 0o600)
         for name in ('postinst', 'prerm', 'postrm'):
             copy(ROOT / 'deploy/debian' / name, '/DEBIAN/' + name, 0o755)

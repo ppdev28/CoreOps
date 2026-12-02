@@ -112,3 +112,48 @@ test("file viewer explains binary, truncated and changed-file results", async ({
     .click();
   await expect(dialog.getByRole("alert")).toContainText("File changed");
 });
+
+test("system-readable folders keep preview and download available", async ({
+  page,
+}) => {
+  await mockDashboard(page);
+  await page.route(/\/api\/v1\/files\?/, (route) =>
+    route.fulfill({
+      json: {
+        path: "/",
+        root: "/",
+        entries: [
+          {
+            name: "example.txt",
+            path: "/example.txt",
+            kind: "file",
+            size: 12,
+            mode: "-rw-------",
+            modified: "2026-12-02T10:00:00Z",
+            version: "a".repeat(64),
+          },
+        ],
+        total: 1,
+        offset: 0,
+        limit: 100,
+        maxUploadBytes: 1024,
+        writeAvailable: false,
+      },
+    }),
+  );
+  const dialog = await openFiles(page);
+  await expect(dialog.getByLabel("File contents")).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Download", exact: true }),
+  ).toBeEnabled();
+  await dialog.getByRole("button", { name: "Close file viewer" }).click();
+  await expect(
+    page.getByText("Read-only folder.", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Upload files", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Delete example.txt", exact: true }),
+  ).toBeDisabled();
+});

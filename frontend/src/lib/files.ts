@@ -19,6 +19,7 @@ export interface FileListing {
   offset: number;
   limit: number;
   maxUploadBytes: number;
+  writeAvailable?: boolean;
 }
 export interface FileQuery {
   path: string;

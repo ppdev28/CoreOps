@@ -7,7 +7,7 @@ if [ "$1" = purge ]; then
     deb-systemd-helper purge coreops.service >/dev/null
     deb-systemd-helper unmask coreops.service >/dev/null
     # Secrets need deliberate backup/removal; never erase them automatically.
-    rm -f /etc/sudoers.d/coreops-service /etc/coreops/configured
+    rm -f /etc/sudoers.d/coreops-service /etc/coreops/configured /etc/coreops/files-system-read
     echo 'CoreOps state/backups/credentials retained; dpkg removes packaged conffiles on purge.'
 fi
 if [ -d /run/systemd/system ]; then

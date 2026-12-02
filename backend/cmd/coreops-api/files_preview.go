@@ -32,6 +32,13 @@ type filePreview struct {
 // Content is returned only as JSON. HTML, SVG and scripts are never served as
 // active documents; the client renders text and an allowlist of raster images.
 func (f *FileExplorer) preview(dataDir string) http.HandlerFunc {
+	if f != nil && f.systemRead != nil {
+		return f.previewSystemFile
+	}
+	return f.previewWithOpen(dataDir, f.openPreview)
+}
+
+func (f *FileExplorer) previewWithOpen(dataDir string, open func(string) (*os.File, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -49,7 +56,7 @@ func (f *FileExplorer) preview(dataDir string) http.HandlerFunc {
 			writeError(w, 429, errors.New("too many file previews; try again shortly"))
 			return
 		}
-		file, err := f.openPreview(relative)
+		file, err := open(relative)
 		if err != nil {
 			fileError(w, err)
 			return

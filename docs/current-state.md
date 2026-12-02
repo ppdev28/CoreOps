@@ -1,5 +1,14 @@
 # Current State
 
+## File Explorer con lectura de todo el host — 2026-12-02
+
+CoreOps 0.1.2 ofrece `files-system-read`, activable una vez con
+`coreops-setup --add files-system-read`. Los administradores pueden listar,
+previsualizar y descargar archivos normales en directorios inaccesibles
+para el usuario dedicado. Un proceso de lectura aislado por socket mantiene
+los permisos de escritura y de Funnel bajo el usuario original.
+[Guía](modules/files.md#lectura-de-todo-el-host--2026-12-02).
+
 ## Permisos del host y recuperación operativa — 2026-12-02
 
 La versión 0.1.1 añade lectura libvirt sin socket de escritura, permisos de

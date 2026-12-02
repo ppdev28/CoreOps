@@ -1,5 +1,15 @@
 # Codex Handoff
 
+## File Explorer en CoreOps 0.1.2 — 2026-12-02
+
+La capacidad opt-in `files-system-read` requiere la raíz `/` y abre un
+socket privado a un lector con `CAP_DAC_READ_SEARCH`. No otorgar esa
+capacidad al API principal. El gateway conserva los controles admin y la
+validación de sesión al consumir tickets de un uso. Reusar las unidades y
+[la guía de Files](modules/files.md#lectura-de-todo-el-host--2026-12-02).
+La actualización y la activación del servicio quedan a cargo del administrador
+del servidor, desde SSH independiente.
+
 ## CoreOps 0.1.1 — acceso al host — 2026-12-02
 
 Se mantiene la rama `feature/tailscale-funnel-sharing`. La actualización

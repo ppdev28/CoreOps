@@ -1,8 +1,8 @@
 [Unit]
 Description=CoreOps infrastructure control plane
 Documentation=https://github.com/ppdev28/CoreOps
-After=network-online.target docker.service
-Wants=network-online.target
+After=network-online.target docker.service coreops-files-read.socket
+Wants=network-online.target coreops-files-read.socket
 ConditionPathExists=/etc/coreops/configured
 
 [Service]

@@ -28,6 +28,23 @@ del paquete sea la misma. Conservar los paquetes y los índices por hash
 anteriores con `--previous`. La renovación de firmas requiere la frase de paso
 de la subclave de publicación.
 
+## Lectura de todo el host
+
+Instala CoreOps 0.1.2 o posterior y activa el acceso una vez desde una sesión
+SSH independiente:
+
+```sh
+sudo apt update && sudo apt install --only-upgrade coreops
+sudo coreops-setup --add files-system-read
+```
+
+La capacidad requiere `COREOPS_FILES_ROOT=/`. Extiende el listado, la vista
+previa y la descarga de archivos normales para el rol admin, sin ACL por
+carpeta. La unidad de lectura se activa por socket sólo cuando está habilitada.
+CoreOps guarda la selección y la conserva entre actualizaciones. Para quitar la
+capacidad, vuelve a guardar la política con `--enable` y la selección que quieras
+conservar. [Detalles y límites](modules/files.md#lectura-de-todo-el-host--2026-12-02).
+
 ## Permisos de la instalación 0.1.1
 
 Desde una sesión SSH independiente, sobre una instalación existente:

@@ -1,0 +1,22 @@
+[Unit]
+Description=CoreOps read-only system file worker
+PartOf=coreops.service
+Requires=coreops-files-read.socket
+After=coreops-files-read.socket
+ConditionPathExists=/etc/coreops/files-system-read
+
+[Service]
+Type=simple
+User=root
+Group=root
+ExecStart=/usr/bin/coreops-api files-reader
+Sockets=coreops-files-read.socket
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+SystemCallFilter=~open_by_handle_at
+UMask=0077
+TimeoutStopSec=5

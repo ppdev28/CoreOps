@@ -61,6 +61,13 @@ func main() {
 		_ = json.NewEncoder(os.Stdout).Encode(map[string]string{"version": buildVersion, "commit": buildCommit, "helpers": helperpath.Directory})
 		return
 	}
+	if len(os.Args) == 2 && os.Args[1] == "files-reader" {
+		if err := runSystemFilesReader(); err != nil {
+			slog.Error("system file reader failed", "error", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "user" {
 		os.Exit(runUserCLI(os.Args[2:]))
 	}
@@ -94,6 +101,9 @@ func main() {
 		os.Exit(1)
 	}
 	defer files.close()
+	if envString("COREOPS_FILES_SYSTEM_READ", "") == "1" && files.rootPath == "/" {
+		files.systemRead = newSystemFilesClient(systemFilesSocket)
+	}
 	observabilityService, metricsToken, err := newObservability()
 	if err != nil {
 		logger.Error("configure observability", "error", err)
@@ -110,7 +120,7 @@ func main() {
 	api.securityScans = security.NewScanJobs(ctx, &securityscan.Trivy{Binary: envString("COREOPS_TRIVY_PATH", ""), Cache: envString("COREOPS_TRIVY_CACHE", filepath.Join(dataDir, "trivy-cache")), Docker: docker})
 	audit := NewAuditLog(dataDir)
 	api.shares = newShareManager(ctx, files, auth.dir)
-	if listener, err := inheritedFunnelListener(); err != nil {
+	if listener, err := inheritedUnixListener("coreops-funnel", funnelSocket); err != nil {
 		logger.Warn("file sharing listener unavailable", "error", err)
 	} else if listener != nil {
 		api.shares.listen(listener)

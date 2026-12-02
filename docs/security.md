@@ -10,6 +10,16 @@ Fronteras: navegador/WebView → red/proxy TLS → HTTP/auth → capacidad → a
 
 ## Controles presentes
 
+### Lectura de archivos de todo el host en 0.1.2
+
+El administrador del host puede habilitar explícitamente `files-system-read`.
+El lector separado usa una sola capacidad Linux de lectura y un socket
+Unix, sin acceso público. El gateway aplica el rol admin, sus auditorías y
+tickets de descarga de un uso. Estados privados de CoreOps, enlaces mágicos
+y dispositivos quedan protegidos. Los permisos de escritura y publicación de
+Funnel se mantienen bajo la identidad del proceso principal.
+[Explorador de archivos](modules/files.md#lectura-de-todo-el-host--2026-12-02).
+
 ### Permisos explícitos de host en 0.1.1
 
 Es posible autorizar con ACL el acceso a directorios concretos de Files.

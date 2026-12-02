@@ -178,6 +178,7 @@ export default function FileExplorerView({
       loading ||
       uploading ||
       !file.version ||
+      listing?.writeAvailable === false ||
       listing?.path !== path
     )
       return;
@@ -222,6 +223,7 @@ export default function FileExplorerView({
       !files.length ||
       uploadController.current ||
       !listing ||
+      listing.writeAvailable === false ||
       loading ||
       error ||
       listing.path !== path
@@ -335,6 +337,7 @@ export default function FileExplorerView({
       </section>
     );
   const ready = !loading && !error && listing?.path === path;
+  const readOnly = ready && listing?.writeAvailable === false;
   const parts = path.split("/").filter(Boolean);
   return (
     <section
@@ -346,7 +349,7 @@ export default function FileExplorerView({
       aria-label="Server file explorer"
       onDragOver={(event) => {
         event.preventDefault();
-        if (ready && !uploading) setDragging(true);
+        if (ready && !readOnly && !uploading) setDragging(true);
       }}
       onDragLeave={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null))
@@ -364,7 +367,7 @@ export default function FileExplorerView({
         <button
           className="files-primary"
           onClick={() => picker.current?.click()}
-          disabled={!ready || uploading}
+          disabled={!ready || readOnly || uploading}
         >
           <Upload size={17} /> Upload files
         </button>
@@ -504,6 +507,11 @@ export default function FileExplorerView({
             {order === "asc" ? <ArrowDown size={17} /> : <ArrowUp size={17} />}
           </button>
         </div>
+        {readOnly && (
+          <p className="files-root-note" role="status">
+            Read-only folder. You can browse, preview and download these files.
+          </p>
+        )}
         <div className="files-content" aria-busy={loading}>
           {loading ? (
             <div className="files-state" role="status">
@@ -513,6 +521,12 @@ export default function FileExplorerView({
           ) : error ? (
             <div className="files-state" role="alert">
               <p className="files-error">{error}</p>
+              {error.startsWith("Linux denied access") && (
+                <p>
+                  Enable system-wide reading once from SSH with{" "}
+                  <code>sudo coreops-setup --add files-system-read</code>.
+                </p>
+              )}
               <button onClick={() => setRefresh((value) => value + 1)}>
                 Try again
               </button>
@@ -524,7 +538,9 @@ export default function FileExplorerView({
               <p>
                 {query
                   ? "Try another search or show hidden files."
-                  : "Upload files here or drop them from your computer."}
+                  : readOnly
+                    ? "This folder has no files to download."
+                    : "Upload files here or drop them from your computer."}
               </p>
             </div>
           ) : (
@@ -614,6 +630,7 @@ export default function FileExplorerView({
                           }
                           disabled={
                             !!deleting ||
+                            readOnly ||
                             loading ||
                             uploading ||
                             !!error ||

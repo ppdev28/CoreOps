@@ -38,13 +38,22 @@ type FileExplorer struct {
 	stop       chan struct{}
 	previews   chan struct{}
 	privateDir string
+	systemRead *systemFilesClient
 }
 type fileTicket struct {
 	file    *os.File
+	system  *systemFile
 	name    string
 	session string
 	expires time.Time
 }
+
+func (ticket fileTicket) close() {
+	if ticket.file != nil {
+		_ = ticket.file.Close()
+	}
+}
+
 type fileEntry struct {
 	Name     string    `json:"name"`
 	Path     string    `json:"path"`
@@ -62,6 +71,7 @@ type fileListing struct {
 	Offset         int         `json:"offset"`
 	Limit          int         `json:"limit"`
 	MaxUploadBytes int64       `json:"maxUploadBytes"`
+	WriteAvailable *bool       `json:"writeAvailable,omitempty"`
 }
 
 func newFileExplorer(rootPath string, maxUpload int64, timeout time.Duration) (*FileExplorer, error) {
@@ -95,7 +105,7 @@ func (f *FileExplorer) close() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for key, ticket := range f.tickets {
-		ticket.file.Close()
+		ticket.close()
 		delete(f.tickets, key)
 	}
 	f.root.Close()
@@ -103,7 +113,7 @@ func (f *FileExplorer) close() {
 func (f *FileExplorer) expireTickets() {
 	for key, ticket := range f.tickets {
 		if time.Now().After(ticket.expires) {
-			ticket.file.Close()
+			ticket.close()
 			delete(f.tickets, key)
 		}
 	}
@@ -138,9 +148,13 @@ func logicalPath(relative string) string {
 func fileError(w http.ResponseWriter, err error) {
 	status, message := http.StatusInternalServerError, "filesystem operation failed"
 	switch {
+	case errors.Is(err, errSystemFileProtected):
+		status, message = http.StatusForbidden, "CoreOps private state is protected."
+	case errors.Is(err, errSystemFileType):
+		status, message = http.StatusBadRequest, "only regular files are supported"
 	case errors.Is(err, fs.ErrPermission):
-		status, message = http.StatusForbidden, "The CoreOps service account lacks Linux access to this path. Grant access to this directory with coreops-setup --files-read-dir."
-	case errors.Is(err, syscall.ELOOP), errors.Unwrap(err) != nil && errors.Unwrap(err).Error() == "path escapes from parent":
+		status, message = http.StatusForbidden, "Linux denied access to this path."
+	case errors.Is(err, syscall.ELOOP), errors.Is(err, syscall.EXDEV), errors.Unwrap(err) != nil && errors.Unwrap(err).Error() == "path escapes from parent":
 		status, message = http.StatusForbidden, "This symbolic link is outside the file explorer root or is unsafe."
 	case errors.Is(err, fs.ErrNotExist):
 		status, message = http.StatusNotFound, "file or directory no longer exists"
@@ -154,6 +168,16 @@ func fileError(w http.ResponseWriter, err error) {
 	writeError(w, status, errors.New(message))
 }
 func (f *FileExplorer) list(w http.ResponseWriter, r *http.Request) {
+	if f.systemRead != nil {
+		f.listSystemFiles(w, r)
+		return
+	}
+	f.listWithDirectory(w, r, func(relative string) (*os.File, error) {
+		return f.root.OpenFile(relative, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	})
+}
+
+func (f *FileExplorer) listWithDirectory(w http.ResponseWriter, r *http.Request, open func(string) (*os.File, error)) {
 	w.Header().Set("Cache-Control", "no-store")
 	relative, err := filePath(r.URL.Query().Get("path"))
 	if err != nil {
@@ -161,7 +185,7 @@ func (f *FileExplorer) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setAuditDetail(r, "list "+logicalPath(relative))
-	dir, err := f.root.OpenFile(relative, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	dir, err := open(relative)
 	if err != nil {
 		fileError(w, err)
 		return
@@ -354,6 +378,15 @@ func (f *FileExplorer) downloadTicket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setAuditDetail(r, "download ticket "+logicalPath(relative))
+	if f.systemRead != nil {
+		file, err := f.systemRead.metadata(r.Context(), relative)
+		if err != nil {
+			writeSystemFilesError(w, err)
+			return
+		}
+		f.addFileTicket(w, r, fileTicket{system: &file, name: file.Name})
+		return
+	}
 	file, err := f.root.OpenFile(relative, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		fileError(w, err)
@@ -375,16 +408,22 @@ func (f *FileExplorer) downloadTicket(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 403, errors.New("terminal password storage cannot be downloaded"))
 		return
 	}
+	f.addFileTicket(w, r, fileTicket{file: file, name: info.Name()})
+}
+
+func (f *FileExplorer) addFileTicket(w http.ResponseWriter, r *http.Request, ticket fileTicket) {
 	token := randomFileToken()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.expireTickets()
 	if len(f.tickets) >= 128 {
-		file.Close()
+		ticket.close()
 		writeError(w, 429, errors.New("too many pending downloads; try again in a minute"))
 		return
 	}
-	f.tickets[token] = fileTicket{file: file, name: info.Name(), session: bearerToken(r), expires: time.Now().Add(5 * time.Minute)}
+	ticket.session = bearerToken(r)
+	ticket.expires = time.Now().Add(5 * time.Minute)
+	f.tickets[token] = ticket
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, 200, map[string]string{"ticket": token})
 }
@@ -403,7 +442,7 @@ func (f *FileExplorer) download(auth *AuthStore) http.HandlerFunc {
 			writeError(w, 401, errors.New("download link expired or already used; start a new download"))
 			return
 		}
-		defer ticket.file.Close()
+		defer ticket.close()
 		user, ok := auth.Authenticate(ticket.session)
 		if !ok || user.Role != RoleAdmin {
 			writeError(w, 401, errors.New("session expired"))
@@ -414,6 +453,10 @@ func (f *FileExplorer) download(auth *AuthStore) http.HandlerFunc {
 			entry.Role = user.Role
 		}
 		setAuditDetail(r, "download "+ticket.name)
+		if ticket.system != nil {
+			f.downloadSystemFile(w, r, *ticket.system)
+			return
+		}
 		info, err := ticket.file.Stat()
 		if err != nil {
 			fileError(w, err)

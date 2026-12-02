@@ -26,7 +26,7 @@ CONFIG = Path('/etc/coreops')
 DATA = Path('/var/lib/coreops')
 CACHE = Path('/var/cache/coreops')
 HELPERS = Path('/usr/libexec/coreops')
-FEATURES = {'docker', 'journal', 'power', 'security', 'security-timer', 'updates', 'tailscale', 'services', 'funnel', 'libvirt'}
+FEATURES = {'docker', 'journal', 'power', 'security', 'security-timer', 'updates', 'tailscale', 'services', 'funnel', 'libvirt', 'files-system-read'}
 GROUPS = (('docker', 'docker'), ('systemd-journal', 'journal'), ('adm', 'journal'), ('libvirt', 'libvirt'))
 SAFE_ENV = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LANG': 'C', 'LC_ALL': 'C'}
 ROLLBACK = None
@@ -335,6 +335,13 @@ def configure(args):
     if features is None: features = previous_features.copy()
     features |= additions
     if features - FEATURES: raise ValueError('Invalid saved capability policy')
+    system_read = 'files-system-read' in features
+    if system_read and env.get('COREOPS_FILES_ROOT', '/') not in {'/', ''}:
+        raise ValueError('files-system-read requires COREOPS_FILES_ROOT=/')
+    if system_read:
+        env['COREOPS_FILES_SYSTEM_READ'] = '1'
+    else:
+        env.pop('COREOPS_FILES_SYSTEM_READ', None)
     for group, feature in GROUPS:
         if feature in features:
             run(['getent', 'group', group], stdout=subprocess.DEVNULL)
@@ -411,11 +418,18 @@ def configure(args):
     atomic(Path('/etc/sudoers.d/coreops-service'), policy, 0o440)
     atomic(features_file, json.dumps(sorted(features)) + '\n')
     atomic(CONFIG / 'coreops.env', env_text(env))
+    marker = CONFIG / 'files-system-read'
+    if system_read:
+        atomic(marker, 'Enabled by coreops-setup\n')
+    else:
+        marker.unlink(missing_ok=True)
     atomic(CONFIG / 'configured', 'Configured by coreops-setup\n')
     run(['systemctl', 'daemon-reload'])
     run(['systemctl', 'enable', 'coreops'])
     run(['systemctl', 'restart', 'coreops'])
     run(['systemctl', 'is-active', '--quiet', 'coreops'])
+    if system_read:
+        run(['systemctl', 'is-active', '--quiet', 'coreops-files-read.socket'])
     pid = subprocess.check_output(['systemctl', 'show', 'coreops', '--property=MainPID', '--value'], text=True, env=SAFE_ENV).strip()
     if not os.path.samestat(os.stat('/usr/bin/coreops-api'), os.stat('/proc/' + pid + '/exe')):
         raise ValueError('The service is not running the installed executable')

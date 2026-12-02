@@ -15,6 +15,28 @@ Los administradores pueden usar **Share with Funnel** desde el visor web o
 elegir un archivo en **Tools → File sharing**. La publicación crea una copia
 temporal revocable tras confirmación. [File sharing](file-sharing.md).
 
+## Lectura de todo el host — 2026-12-02
+
+En la instalación Ubuntu, ejecutar una vez `sudo coreops-setup --add files-system-read`
+desde SSH. Requiere la raíz Files `/`. Los administradores pueden listar,
+previsualizar y descargar archivos normales aunque un directorio sea privado
+para el usuario del API. Se aplica a rutas y volúmenes visibles para Linux.
+
+La unidad `coreops-files-read.service` usa `CAP_DAC_READ_SEARCH`, un montaje
+de sólo lectura y un socket Unix propiedad de root, accesible al grupo CoreOps.
+Recibe consultas de lectura del API, que exige admin. No recibe sesiones ni
+credenciales HTTP del navegador. La descarga mantiene un ticket de un uso
+ligado a una sesión válida y verifica la versión antes de abrir el flujo.
+
+Quedan protegidos los directorios privados de identidad y configuración de
+CoreOps, los alias de archivos protegidos conocidos y los enlaces mágicos de
+procfs. Se abren archivos regulares; el modo conserva restricciones del
+kernel y del montaje. Subir, borrar y compartir por Funnel siguen operando con
+los permisos normales del usuario del API. El explorador indica las carpetas
+donde el API dispone de lectura ampliada pero carece de escritura.
+La capacidad amplía el acceso privado al contenido del host para todos los
+administradores CoreOps. [Instalación](../installation.md#lectura-de-todo-el-host).
+
 ## Permisos por carpeta — 2026-12-02
 
 El rol admin autoriza las operaciones de Files. La cuenta Linux del servicio
