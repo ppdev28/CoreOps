@@ -19,6 +19,54 @@ def run(args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
 
+NOTICE_NAME = re.compile(r'(licen[cs]e|copying|notice|copyright|ofl|patents)(?:[._-].*)?', re.I)
+
+
+def copy_notices(source, destination):
+    files = sorted(path for path in source.iterdir() if path.is_file() and NOTICE_NAME.fullmatch(path.name))
+    if files:
+        destination.mkdir(parents=True, exist_ok=True)
+        for file in files:
+            shutil.copyfile(file, destination / file.name)
+    return bool(files)
+
+
+def add_dependency_notices(destination, go_env):
+    backend = ROOT / 'backend'
+    template = '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}'
+    modules = subprocess.check_output(['go', 'list', '-deps', '-f', template, './cmd/coreops-api'],
+                                      cwd=backend, env=go_env, text=True)
+    for module in sorted(set(filter(None, modules.splitlines()))):
+        name, version, directory = module.split(' ', 2)
+        if not copy_notices(Path(directory), destination / 'go' / f'{name}@{version}'):
+            raise ValueError(f'No license notice in Go dependency {name}@{version}')
+    goroot = subprocess.check_output(['go', 'env', 'GOROOT'], cwd=backend, env=go_env, text=True).strip()
+    if not copy_notices(Path(goroot), destination / 'go' / 'toolchain'):
+        raise ValueError('No license notice in the Go toolchain')
+
+    web = ROOT / 'frontend'
+    report = json.loads(subprocess.check_output(['pnpm', 'licenses', 'list', '--prod', '--json'], cwd=web))
+    for group in report.values():
+        for package in group:
+            for directory in sorted(package['paths']):
+                source = Path(directory)
+                version = json.loads((source / 'package.json').read_text())['version']
+                name = package['name']
+                target = destination / 'web' / f'{name}@{version}'
+                if target.exists():
+                    continue
+                if not copy_notices(source, target):
+                    fallback = ROOT / 'scripts/package-notices' / f'{name}-{version}.txt'
+                    if not fallback.is_file():
+                        raise ValueError(f'No license notice in web dependency {name}@{version}')
+                    target.mkdir(parents=True)
+                    shutil.copyfile(fallback, target / 'LICENSE.txt')
+                vendor = source / 'lib-vendor'
+                if vendor.is_dir():
+                    for bundled in sorted(path for path in vendor.iterdir() if path.is_dir()):
+                        copy_notices(bundled, target / 'vendor' / bundled.name)
+
+
 def build(version, architecture, output, frontend_built=False):
     if not re.fullmatch(r'[0-9][A-Za-z0-9.+~\-]*', version):
         raise ValueError('Invalid Debian version')
@@ -80,10 +128,10 @@ def build(version, architecture, output, frontend_built=False):
         copy(ROOT / 'docs/services-permissions-validation-2026-11-23.md', '/usr/share/doc/coreops/services-permissions-validation-2026-11-23.md')
         # Do not assign a license on the author's behalf.
         (doc / 'copyright').write_text('CoreOps: project redistribution license not yet declared.\n'
-            'Development package for private validation; review licenses before publishing.\n'
             'Third-party notices: /usr/share/doc/coreops/licenses/\n')
         shutil.copytree(ROOT / 'frontend/licenses', doc / 'licenses')
         shutil.copytree(ROOT / 'frontend/public/licenses', doc / 'licenses/assets')
+        add_dependency_notices(doc / 'licenses', env)
         control = stage / 'DEBIAN'
         size = sum(p.stat().st_size for p in stage.rglob('*') if p.is_file()) // 1024
         (control / 'control').write_text(f'''Package: coreops
