@@ -2,7 +2,7 @@
 
 ## Procesos y árbol de espacio ocupado — 2026-12-03
 
-La rama `feature/processes-storage-tree` añade **Monitoring → Processes** para
+CoreOps 0.1.5 en `develop` incorpora **Monitoring → Processes** para
 operator/admin y **Storage → Disk usage tree** para admin. Procesos usa
 muestras de `/proc` para CPU y RSS, con orden, filtro, árbol y pausa. Storage
 ordena por bloques asignados, conserva una captura para expandir ramas y
@@ -14,7 +14,18 @@ Validado con 16 escenarios web, compilación de frontend y Go para amd64 y
 arm64, y una instancia aislada en `ppserver`. La API midió CPU y RSS de un
 proceso real de prueba y su análisis de disco coincidió con `du -x -B1`. El
 lector Unix también analizó una carpeta modo 000 en un contenedor desechable.
-[Procesos](modules/processes.md) · [Storage](modules/storage.md).
+La revisión de interfaz pasó 17 escenarios Chromium. Las cinco pruebas
+específicas también pasaron en WebKit. En el navegador de integración
+se comprobó el ancho de Processes con datos reales y el foco único en
+Storage. Las dos comprobaciones de GitHub pasaron para `0454617`, incluida
+la auditoría de dependencias.
+
+APT verificó la firma y los paquetes descargados para amd64 y arm64 sobre
+HTTPS. `ppserver` actualizó únicamente CoreOps de 0.1.3 a 0.1.5 por APT y
+`/api/v1/health/live` confirmó el binario desplegado. Los dos sockets de Files
+están activos.
+[Procesos](modules/processes.md) · [Storage](modules/storage.md) ·
+[CoreOps 0.1.5](https://github.com/ppdev28/CoreOps/releases/tag/v0.1.5).
 
 
 ## Permisos efectivos del host y File sharing — 2026-12-02

@@ -10,6 +10,16 @@ de Files y el aislamiento de cada montaje. La navegación móvil reutiliza
 Monitoring y Storage del shell existente.
 [Procesos](modules/processes.md) · [Storage](modules/storage.md).
 
+Los cambios fueron integrados en `develop`. La release recomendada
+`v0.1.5` referencia `0454617` e incluye las correcciones de dependencias
+detectadas tras preparar 0.1.4. Las dos comprobaciones de GitHub y las
+pruebas locales pasaron para el código publicado.
+
+La generación firmada `dist/releases/v0.1.5/repository` está en
+`gh-pages` (`70926a5`). Valid-Until **2026-12-17 12:00 UTC**. APT comprobó
+ambas arquitecturas con el keyring original e instaló 0.1.5 en
+`ppserver`. El API y los sockets de lectura y escritura están activos.
+
 
 ## Archivos y permisos del host en CoreOps 0.1.3 — 2026-12-02
 
