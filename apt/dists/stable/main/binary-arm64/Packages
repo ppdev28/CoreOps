@@ -74,3 +74,22 @@ Description: Self-hosted infrastructure control plane
  Native host service and bundled web interface for operational administration.
  Configure identity and opt-in host privileges with coreops-setup.
 
+Package: coreops
+Version: 0.1.4
+Architecture: arm64
+Maintainer: CoreOps maintainers <noreply@github.com>
+Installed-Size: 16644
+Depends: acl, adduser, init-system-helpers, systemd (>= 252), python3 (>= 3.11), sudo, ca-certificates, iproute2, procps, util-linux, bash
+Suggests: docker.io
+Filename: pool/main/c/coreops/coreops_0.1.4_arm64.deb
+Size: 4576364
+MD5sum: df32513fc29628f32e1ca1889981addf
+SHA1: ee7f90028fd2102695a674fd31bea5dda8c380c6
+SHA256: 7a01753932a516bb856ec381b58205ad41b353c5e58194c783cf81eee39a4663
+Section: admin
+Priority: optional
+Homepage: https://github.com/ppdev28/CoreOps
+Description: Self-hosted infrastructure control plane
+ Native host service and bundled web interface for operational administration.
+ Configure identity and opt-in host privileges with coreops-setup.
+
