@@ -1,0 +1,114 @@
+Package: coreops
+Version: 0.1.0
+Architecture: amd64
+Maintainer: CoreOps maintainers <noreply@github.com>
+Installed-Size: 17541
+Depends: adduser, init-system-helpers, systemd (>= 252), python3 (>= 3.11), sudo, ca-certificates, iproute2, procps, util-linux, bash
+Suggests: docker.io
+Filename: pool/main/c/coreops/coreops_0.1.0_amd64.deb
+Size: 5172584
+MD5sum: a8fc35a7a9e0c83a6de2e69b8bcff8bb
+SHA1: 0ff87dc9f9a96716a3f1770d5309e07e4b6da07e
+SHA256: dd2c177e2ee9220775aa05a031c9490217a3d2aa75d2738d061f451fa94e2ec4
+Section: admin
+Priority: optional
+Homepage: https://github.com/ppdev28/CoreOps
+Description: Self-hosted infrastructure control plane
+ Native host service and bundled web interface for operational administration.
+ Configure identity and opt-in host privileges with coreops-setup.
+
+Package: coreops
+Version: 0.1.1
+Architecture: amd64
+Maintainer: CoreOps maintainers <noreply@github.com>
+Installed-Size: 17565
+Depends: acl, adduser, init-system-helpers, systemd (>= 252), python3 (>= 3.11), sudo, ca-certificates, iproute2, procps, util-linux, bash
+Suggests: docker.io
+Filename: pool/main/c/coreops/coreops_0.1.1_amd64.deb
+Size: 5179580
+MD5sum: 8e226980e260a2392cdd53b5b42e5856
+SHA1: 0694e651c63590cb55d638340373d421cd0f15a5
+SHA256: ebd027b3b13301970046f6a94fca81d84304cd8c3a6f1c4972e90b7cdaf0a233
+Section: admin
+Priority: optional
+Homepage: https://github.com/ppdev28/CoreOps
+Description: Self-hosted infrastructure control plane
+ Native host service and bundled web interface for operational administration.
+ Configure identity and opt-in host privileges with coreops-setup.
+
+Package: coreops
+Version: 0.1.2
+Architecture: amd64
+Maintainer: CoreOps maintainers <noreply@github.com>
+Installed-Size: 17616
+Depends: acl, adduser, init-system-helpers, systemd (>= 252), python3 (>= 3.11), sudo, ca-certificates, iproute2, procps, util-linux, bash
+Suggests: docker.io
+Filename: pool/main/c/coreops/coreops_0.1.2_amd64.deb
+Size: 5193480
+MD5sum: add2041f123a4b3e296c42bf4fab21de
+SHA1: 0fe067ff8a4320907f65a99e22738a4f7b9cc7ce
+SHA256: 7b54a782e6dd3ca096aa89c718d5b7695b6957282b3c1fe2eee1a8242da02c32
+Section: admin
+Priority: optional
+Homepage: https://github.com/ppdev28/CoreOps
+Description: Self-hosted infrastructure control plane
+ Native host service and bundled web interface for operational administration.
+ Configure identity and opt-in host privileges with coreops-setup.
+
+Package: coreops
+Version: 0.1.3
+Architecture: amd64
+Maintainer: CoreOps maintainers <noreply@github.com>
+Installed-Size: 17658
+Depends: acl, adduser, init-system-helpers, systemd (>= 252), python3 (>= 3.11), sudo, ca-certificates, iproute2, procps, util-linux, bash
+Suggests: docker.io
+Filename: pool/main/c/coreops/coreops_0.1.3_amd64.deb
+Size: 5206032
+MD5sum: ef9e3ead5c1a1255186617060f5c76ea
+SHA1: 4692543356ecdfc671c8daea0a6e32e5bc053ef9
+SHA256: 1c432d1bc3542068c7dc3a82cb2b493dd2c5787b5261f9197fcd8473f618b744
+Section: admin
+Priority: optional
+Homepage: https://github.com/ppdev28/CoreOps
+Description: Self-hosted infrastructure control plane
+ Native host service and bundled web interface for operational administration.
+ Configure identity and opt-in host privileges with coreops-setup.
+
+Package: coreops
+Version: 0.1.4
+Architecture: amd64
+Maintainer: CoreOps maintainers <noreply@github.com>
+Installed-Size: 17736
+Depends: acl, adduser, init-system-helpers, systemd (>= 252), python3 (>= 3.11), sudo, ca-certificates, iproute2, procps, util-linux, bash
+Suggests: docker.io
+Filename: pool/main/c/coreops/coreops_0.1.4_amd64.deb
+Size: 5224468
+MD5sum: e47be694c4fc0d0438a380994b7e160e
+SHA1: 316a61c265d683eb87206511d5b18fc1d079f201
+SHA256: 725db7da2b2a76b1aa1fe2e40522ac06ac25e39cb284199612c7cd0c8e6011d1
+Section: admin
+Priority: optional
+Homepage: https://github.com/ppdev28/CoreOps
+Description: Self-hosted infrastructure control plane
+ Native host service and bundled web interface for operational administration.
+ Configure identity and opt-in host privileges with coreops-setup.
+
+Package: coreops
+Version: 0.1.5
+Architecture: amd64
+Maintainer: CoreOps maintainers <noreply@github.com>
+Installed-Size: 17915
+Depends: acl, adduser, init-system-helpers, systemd (>= 252), python3 (>= 3.11), sudo, ca-certificates, iproute2, procps, util-linux, bash
+Suggests: docker.io
+Filename: pool/main/c/coreops/coreops_0.1.5_amd64.deb
+Size: 5264300
+MD5sum: 38947dafb6acd07826bb0051d602ef3a
+SHA1: c86297b9d3a537da99d6b117433ce27008f812f4
+SHA256: 69950e7cb8a74b5cd1d8acba81663337841a28f647138d76a43af7e58ddc6064
+Section: admin
+Priority: optional
+Homepage: https://github.com/ppdev28/CoreOps
+Description: Self-hosted infrastructure control plane
+ Native host service and bundled web interface for operational administration.
+ Configure identity and opt-in host privileges with coreops-setup.
+
