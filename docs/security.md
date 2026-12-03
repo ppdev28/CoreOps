@@ -10,6 +10,17 @@ Fronteras: navegador/WebView → red/proxy TLS → HTTP/auth → capacidad → a
 
 ## Controles presentes
 
+### Dependencias para CoreOps 0.1.5
+
+La entrega usa la revisión corregida de Gorilla WebSocket y OpenTelemetry
+1.47.0. El lockfile de desarrollo de Capacitor resuelve `tar` 8.0.2 y
+`cross-spawn` 7.1.0 mediante overrides limitados a sus consumidores. El CLI
+sigue en Capacitor 8. `govulncheck` comprueba llamadas alcanzables y
+`pnpm audit` incluye dependencias de desarrollo.
+
+[Aviso Gorilla WebSocket](https://pkg.go.dev/vuln/GO-2026-6278) ·
+[Aviso OpenTelemetry](https://pkg.go.dev/vuln/GO-2026-6974).
+
 ### Acceso de administrador a archivos del host
 
 El administrador del host puede habilitar explícitamente `files-system-read`.
