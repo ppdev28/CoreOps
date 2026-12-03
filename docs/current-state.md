@@ -6,7 +6,9 @@ La rama `feature/processes-storage-tree` añade **Monitoring → Processes** par
 operator/admin y **Storage → Disk usage tree** para admin. Procesos usa
 muestras de `/proc` para CPU y RSS, con orden, filtro, árbol y pausa. Storage
 ordena por bloques asignados, conserva una captura para expandir ramas y
-reutiliza el lector Unix opcional para carpetas privadas.
+reutiliza el lector Unix opcional para carpetas privadas. La vista de procesos
+ocupa el ancho disponible y mantiene CPU y RAM visibles en móvil. Storage
+muestra un solo indicador de foco en el campo de ruta.
 
 Validado con 16 escenarios web, compilación de frontend y Go para amd64 y
 arm64, y una instancia aislada en `ppserver`. La API midió CPU y RSS de un

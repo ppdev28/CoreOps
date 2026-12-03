@@ -85,14 +85,56 @@ test("sorts, filters and groups Linux processes, and pauses live sampling", asyn
   await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
   await refresh.click();
   await expect.poll(() => samples).toBe(before + 1);
+
+  const processes = page.getByRole("region", {
+    name: "Processes",
+    exact: true,
+  });
+  const tableRegion = page.getByRole("region", { name: "Process list" });
+  for (const [width, height] of [
+    [2200, 1000],
+    [1366, 768],
+    [390, 844],
+    [320, 568],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        processes.evaluate((element) => {
+          const screen = element.closest(".coreops-screen")!;
+          return Math.abs(
+            screen.getBoundingClientRect().width -
+              element.getBoundingClientRect().width,
+          );
+        }),
+      )
+      .toBeLessThanOrEqual(1);
+    await expect
+      .poll(() =>
+        tableRegion.evaluate(
+          (element) => element.scrollWidth - element.clientWidth,
+        ),
+      )
+      .toBeLessThanOrEqual(1);
+    await expect(
+      page.getByRole("columnheader", { name: "CPU", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("columnheader", { name: "Memory", exact: true }),
+    ).toBeVisible();
+  }
 });
 
-for (const width of [320, 1440]) {
+for (const [width, height] of [
+  [320, 568],
+  [390, 844],
+  [1366, 768],
+]) {
   test(`scans and expands the largest storage folders at ${width}px`, async ({
     page,
   }) => {
     await mockDashboard(page);
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width, height });
     const mib = 1024 ** 2;
     const root = {
       id: 0,
@@ -148,13 +190,17 @@ for (const width of [320, 1440]) {
       });
     });
     await page.goto("/");
-    if (width === 320)
+    if (width < 700)
       await page
         .getByRole("button", { name: "Open navigation", exact: true })
         .click();
     await page.getByRole("button", { name: "Storage", exact: true }).click();
     const card = page.getByRole("region", { name: "Disk usage tree" });
-    await card.getByLabel("Directory to scan").fill("/media/data");
+    const path = card.getByLabel("Directory to scan");
+    await path.fill("/media/data");
+    await expect(path).toBeFocused();
+    await expect(path).toHaveCSS("outline-style", "none");
+    await expect(path.locator("..")).toHaveCSS("outline-style", "solid");
     expect(scans).toBe(0);
     await card.getByRole("button", { name: "Scan directory" }).click();
     await expect(card.getByText("257 MiB allocated")).toBeVisible();

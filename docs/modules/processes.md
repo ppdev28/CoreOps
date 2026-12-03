@@ -5,7 +5,9 @@ con PID, usuario, estado, hilos y RSS. La tabla empieza por CPU descendente, se
 puede ordenar por cualquier columna, filtrar por nombre, PID o usuario y agrupar
 por proceso padre. El filtro del árbol incluye los antecesores del resultado.
 **Pause** conserva la última muestra. La frecuencia inicial viene de Settings y
-se puede pedir una muestra manual. En móvil se priorizan nombre, PID, CPU y RSS.
+se puede pedir una muestra manual. La vista ocupa el ancho disponible junto
+al menú. En móvil se mantienen visibles nombre, PID, CPU y RSS; el usuario,
+el estado y los hilos aparecen bajo el nombre.
 
 `GET /api/v1/monitoring/processes` requiere operator o admin. El backend lee
 `/proc/stat`, `/proc/meminfo` y los ficheros `stat` y `status` de cada PID.

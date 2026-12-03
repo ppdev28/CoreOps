@@ -4,7 +4,8 @@
 directory**. El árbol muestra archivos y carpetas de mayor a menor espacio
 asignado en cada nivel. Las carpetas se expanden con una consulta al mismo
 snapshot. El resumen de discos y volúmenes conserva su acceso viewer. Los
-nombres y tamaños del árbol requieren admin.
+nombres y tamaños del árbol requieren admin. El campo de ruta tiene un
+indicador de foco en su contenedor, que incluye el icono del disco.
 
 Las rutas son las de Files. `/` corresponde a `COREOPS_FILES_ROOT`. El selector
 sugiere los puntos de montaje reportados por Storage. Para analizar un volumen

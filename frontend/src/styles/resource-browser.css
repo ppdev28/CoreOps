@@ -3,7 +3,7 @@
   padding: 18px 24px 0;
 }
 .resource-view {
-  max-width: 1400px;
+  width: 100%;
   min-width: 0;
   padding: 22px 24px;
   color: var(--coreops-text);
@@ -88,7 +88,10 @@
   background: none;
   color: var(--coreops-text);
   border: 0;
-  outline: 0;
+}
+.resource-search input:focus-visible {
+  /* The enclosing field owns the focus outline. */
+  outline: none !important;
 }
 .resource-check {
   display: inline-flex;
@@ -253,6 +256,10 @@ button.disk-usage-entry:hover {
   .resource-view {
     padding: 16px 12px;
   }
+  .app-workspace .coreops-main .process-table {
+    min-width: 0;
+    table-layout: fixed;
+  }
   .process-table tr > :nth-child(3),
   .process-table tr > :nth-child(4),
   .process-table tr > :nth-child(5),
@@ -262,11 +269,22 @@ button.disk-usage-entry:hover {
   .process-table :is(th, td) {
     padding-inline: 5px;
   }
+  .process-table th:nth-child(2),
+  .process-table th:nth-child(6) {
+    width: 8ch;
+  }
+  .process-table th:nth-child(7) {
+    width: 10ch;
+  }
+  .process-name {
+    min-width: 0;
+  }
   .process-mobile-detail {
     display: block;
     margin-top: 2px;
     color: var(--coreops-textSub);
     font-weight: 400;
+    overflow-wrap: anywhere;
   }
   .resource-search input,
   .disk-usage-entry {
