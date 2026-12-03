@@ -1,5 +1,20 @@
 # Current State
 
+## Procesos y árbol de espacio ocupado — 2026-12-03
+
+La rama `feature/processes-storage-tree` añade **Monitoring → Processes** para
+operator/admin y **Storage → Disk usage tree** para admin. Procesos usa
+muestras de `/proc` para CPU y RSS, con orden, filtro, árbol y pausa. Storage
+ordena por bloques asignados, conserva una captura para expandir ramas y
+reutiliza el lector Unix opcional para carpetas privadas.
+
+Validado con 16 escenarios web, compilación de frontend y Go para amd64 y
+arm64, y una instancia aislada en `ppserver`. La API midió CPU y RSS de un
+proceso real de prueba y su análisis de disco coincidió con `du -x -B1`. El
+lector Unix también analizó una carpeta modo 000 en un contenedor desechable.
+[Procesos](modules/processes.md) · [Storage](modules/storage.md).
+
+
 ## Permisos efectivos del host y File sharing — 2026-12-02
 
 CoreOps 0.1.3 usa el lector privilegiado para preparar enlaces Funnel cuando

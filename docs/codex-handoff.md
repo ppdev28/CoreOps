@@ -1,5 +1,16 @@
 # Codex Handoff
 
+## Procesos y uso de disco — 2026-12-03
+
+`feature/processes-storage-tree` parte de `develop` en `0502a7a`.
+Los procesos se muestrean bajo demanda y sin datos de argumentos o entorno.
+`linuxusage.Store` mantiene las capturas del árbol tanto en la API como en el
+lector Unix si está configurado. Preservar el rol admin para el árbol, la raíz
+de Files y el aislamiento de cada montaje. La navegación móvil reutiliza
+Monitoring y Storage del shell existente.
+[Procesos](modules/processes.md) · [Storage](modules/storage.md).
+
+
 ## Archivos y permisos del host en CoreOps 0.1.3 — 2026-12-02
 
 El lector de Files prepara la fuente para Funnel, comprobando la versión y

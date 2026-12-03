@@ -162,6 +162,7 @@ export function Btn({
   style,
   ariaLabel,
   title,
+  type,
 }: {
   children?: ReactNode;
   onClick?: () => void;
@@ -172,6 +173,7 @@ export function Btn({
   style?: CSSProperties;
   ariaLabel?: string;
   title?: string;
+  type?: "button" | "submit" | "reset";
 }) {
   const [hov, setHov] = useState(false);
   const vs: Record<
@@ -217,6 +219,7 @@ export function Btn({
   const v = vs[variant];
   return (
     <button
+      type={type}
       className="coreops-button"
       data-variant={variant}
       aria-label={ariaLabel}

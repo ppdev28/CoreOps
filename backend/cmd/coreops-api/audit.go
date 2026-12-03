@@ -202,11 +202,13 @@ func (s *statusRecorder) WriteHeader(code int) {
 	s.ResponseWriter.WriteHeader(code)
 }
 
-// withAudit records every state-changing request (and login attempts),
-// including rejected ones, with the authenticated user when known.
+// withAudit records state changes, file operations and disk usage scans,
+// including rejected requests, with the authenticated user when known.
 func withAudit(log *AuditLog, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if (r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions) && !strings.HasPrefix(r.URL.Path, "/api/v1/files") {
+		read := r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions
+		fileOperation := strings.HasPrefix(r.URL.Path, "/api/v1/files") || r.URL.Path == "/api/v1"+storageUsagePath
+		if read && !fileOperation {
 			next.ServeHTTP(w, r)
 			return
 		}

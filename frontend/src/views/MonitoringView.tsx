@@ -35,6 +35,7 @@ import { getMonitoring } from "../lib/api";
 import { useHostHistory, mergeHostHistory } from "../lib/monitoring-history";
 import { loadWebSettings, subscribeWebSettings } from "../lib/webSettings";
 import type { MonitoringOverview } from "../lib/monitoring";
+import ProcessMonitor from "./ProcessMonitor";
 
 const RANGES = ["15m", "1h", "6h", "24h", "7d", "30d"] as const;
 type Range = (typeof RANGES)[number];
@@ -263,7 +264,36 @@ function MetricChart({
   );
 }
 
-export default function MonitoringView() {
+export default function MonitoringView({
+  canInspectProcesses,
+}: {
+  canInspectProcesses: boolean;
+}) {
+  const [panel, setPanel] = useState<"resources" | "processes">("resources");
+  return (
+    <>
+      {canInspectProcesses && (
+        <nav className="monitoring-switch" aria-label="Monitoring views">
+          <FilterToggle
+            options={[
+              { label: "Resources", value: "resources" },
+              { label: "Processes", value: "processes" },
+            ]}
+            value={panel}
+            onChange={setPanel}
+          />
+        </nav>
+      )}
+      {canInspectProcesses && panel === "processes" ? (
+        <ProcessMonitor />
+      ) : (
+        <ResourceMonitoring />
+      )}
+    </>
+  );
+}
+
+function ResourceMonitoring() {
   const [source, setSource] = useState<Source>("system"),
     [range, setRange] = useState<Range>("1h"),
     [samples, setSamples] = useState<Sample[]>([]),

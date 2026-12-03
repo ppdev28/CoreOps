@@ -226,7 +226,8 @@ func readCPUStat(path string) (cpuStat, error) {
 				return cpuStat{}, errors.New("invalid /proc/stat")
 			}
 			var vals []uint64
-			for _, x := range f[1:] {
+			// Guest and guest_nice are already included in user and nice.
+			for _, x := range f[1:min(len(f), 9)] {
 				v, e := strconv.ParseUint(x, 10, 64)
 				if e != nil {
 					return cpuStat{}, e

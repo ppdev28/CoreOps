@@ -402,7 +402,9 @@ function AppShell({ user }: { user: AuthUser }) {
                   />
                 )}{" "}
                 {view === "services" && <ServicesView {...shell} />}{" "}
-                {view === "storage" && <StorageView {...shell} />}{" "}
+                {view === "storage" && (
+                  <StorageView {...shell} canAnalyze={user.role === "admin"} />
+                )}{" "}
                 {view === "shares" &&
                   (user.role === "admin" ? (
                     <SharesView
@@ -420,7 +422,11 @@ function AppShell({ user }: { user: AuthUser }) {
                   <VirtualMachinesView addToast={addToast} />
                 )}{" "}
                 {view === "observability" && <ObservabilityView />}
-                {view === "monitoring" && <MonitoringView />}{" "}
+                {view === "monitoring" && (
+                  <MonitoringView
+                    canInspectProcesses={user.role !== "viewer"}
+                  />
+                )}{" "}
                 {view === "logs" && (
                   <Suspense
                     fallback={

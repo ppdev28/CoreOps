@@ -4,6 +4,7 @@ import { T } from "../lib/tokens";
 import { Card, CardHeader, Btn, Th, Td } from "../components/ui";
 import { getStorage } from "../lib/api";
 import type { StorageDisk, StorageOverview, StorageVolume } from "../lib/types";
+import DiskUsageTree from "./DiskUsageTree";
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "—";
@@ -197,7 +198,9 @@ function VolumeRow({ volume }: { volume: StorageVolume }) {
 
 export default function StorageView({
   addToast,
+  canAnalyze,
 }: {
+  canAnalyze: boolean;
   addToast: (m: string, t: any) => void;
 }) {
   const [data, setData] = useState<StorageOverview | null>(null);
@@ -292,6 +295,14 @@ export default function StorageView({
             Retry
           </Btn>
         </div>
+      )}
+
+      {canAnalyze && (
+        <DiskUsageTree
+          mounts={
+            data?.disks.flatMap(({ mount }) => (mount ? [mount] : [])) ?? []
+          }
+        />
       )}
 
       {loading && !data ? (

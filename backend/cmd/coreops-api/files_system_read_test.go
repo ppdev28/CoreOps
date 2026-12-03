@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ppdev28/CoreOps/backend/internal/adapters/linuxusage"
+
 	"golang.org/x/sys/unix"
 )
 
@@ -189,6 +191,28 @@ func TestSystemReaderWithLinuxReadCapability(t *testing.T) {
 	}
 	if err := os.WriteFile(path, []byte("must fail"), 0); err == nil {
 		t.Fatal("read capability unexpectedly bypassed write permission")
+	}
+	private := filepath.Join(dir, "private")
+	if err := os.Mkdir(private, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(private, "data"), []byte("disk usage fixture"), 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(private, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(private, 0700); err != nil {
+			t.Error(err)
+		}
+	})
+	w = httptest.NewRecorder()
+	reader.handler().ServeHTTP(w, httptest.NewRequest("GET", storageUsagePath+"?path=/private", nil))
+	var branch linuxusage.Branch
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &branch) != nil || len(branch.Entries) != 1 ||
+		branch.Entries[0].Name != "data" || branch.Node.Incomplete {
+		t.Fatalf("disk usage under mode-000 directory: %d %s", w.Code, w.Body)
 	}
 }
 

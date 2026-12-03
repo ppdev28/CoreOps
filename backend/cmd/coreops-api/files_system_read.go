@@ -274,6 +274,9 @@ func (s systemFilesReader) handler() http.Handler {
 		s.serveFile(w, r, false)
 	})
 	mux.HandleFunc("GET /share-source", s.serveShareSource)
+	usage := newStorageUsage(s.files, systemFilesDataDir, func(relative string) (*os.File, error) { return s.open(relative, true) })
+	mux.HandleFunc("GET "+storageUsagePath, usage.start)
+	mux.HandleFunc("GET "+storageUsagePath+"/{snapshot}", usage.inspect)
 	slots := make(chan struct{}, 12)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store, private")
