@@ -2,12 +2,14 @@
 
 ## Máquinas virtuales — 2026-12-19
 
-`e7457c3` en `develop` añade la creación sencilla de VMs (admin). Sin tag ni
-push. El servidor ejecuta 0.1.6 instalado desde el `.deb` local. Para
-publicarla: tag `v0.1.6`, paquetes amd64/arm64 y nueva generación APT con
-`--previous dist/releases/v0.1.5/repository`; esto renueva también el
-Valid-Until caducado (2026-12-17). Pendientes del módulo: borrado de VMs,
-consola web y cloud-init. [Guía](modules/virtual-machines.md).
+`e7457c3` en `develop` añade la creación sencilla de VMs (admin). La
+release `v0.1.6` referencia `4d466a3`; paquetes y repositorio firmado en
+`dist/releases/v0.1.6/`, publicado en `gh-pages`. Valid-Until
+**2027-01-02 18:00 UTC**: renovar antes con `--previous
+dist/releases/v0.1.6/repository`. Al copiar a `gh-pages`, conservar
+`apt/{index.html,fingerprint.txt,install-from-apt.py}`, que no genera el
+script. `ppserver` ejecuta 0.1.6 desde APT. Pendientes del módulo: borrado
+de VMs, consola web y cloud-init. [Guía](modules/virtual-machines.md).
 
 ## Procesos y uso de disco — 2026-12-03
 

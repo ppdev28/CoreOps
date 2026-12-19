@@ -10,12 +10,18 @@ tamaño Small/Medium/Large/Custom. El backend crea un qcow2 en el pool
 
 Validado con Go test/vet, formato, fronteras y `virt-xml-validate` de los
 XML. La suite web pasó 180 de 182; los dos escenarios de teléfono fallaban por
-la cabecera y pasaron, junto con Applications y Operations, tras corregirla. Con la cuenta `coreops` en
-`ppserver` se crearon y arrancaron una VM Linux y otra Windows con ISO,
-Secure Boot y TPM, y se borraron después. El paquete
-`dist/packages/coreops_0.1.6_amd64.deb` se instaló con `dpkg -i` y
-`/api/v1/health/live` confirma 0.1.6. **No** se ha publicado en GitHub ni
-en APT: el índice firmado caducó el 2026-12-17 y requiere la frase de paso.
+la cabecera y pasaron, junto con Applications y Operations, tras corregirla.
+Con la cuenta `coreops` en `ppserver` se crearon y arrancaron una VM Linux y
+otra Windows con ISO, Secure Boot y TPM, y se borraron después.
+
+La release `v0.1.6` referencia `4d466a3`. La generación firmada
+`dist/releases/v0.1.6/repository` está en `gh-pages` (`1cf1f54` y la
+restauración de los archivos de portada en el commit siguiente).
+Valid-Until **2027-01-02 18:00 UTC**, que renueva el índice caducado el
+2026-12-17. `ppserver` instaló 0.1.6 por APT; el `.deb` descargado y el
+arm64 publicado coinciden con los hashes de la release. `/api/v1/health/live`
+confirma `4d466a3` y los dos sockets de Files siguen activos.
+[CoreOps 0.1.6](https://github.com/ppdev28/CoreOps/releases/tag/v0.1.6).
 
 ## Procesos y árbol de espacio ocupado — 2026-12-03
 
