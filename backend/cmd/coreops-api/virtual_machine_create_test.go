@@ -42,7 +42,18 @@ func (f *fakeLibvirt) run(_ context.Context, mode string, args ...string) ([]byt
 		if args[2] == "default" {
 			return []byte(" Name    Path\n----\n debian.iso   /var/lib/libvirt/images/debian.iso\n old.qcow2  /var/lib/libvirt/images/old.qcow2\n"), nil
 		}
-		return []byte(" Name    Path\n----\n Win 11.ISO   /srv/iso images/Win 11.ISO\n"), nil
+		return []byte(" Name    Path\n----\n Win 11.ISO   /srv/iso images/Win 11.ISO\n kali.qcow2   /srv/iso images/kali.qcow2\n notes.img   /srv/iso images/notes.img\n"), nil
+	case "pool-refresh":
+		return []byte("Pool refreshed"), nil
+	case "list":
+		return []byte("existing\n"), nil
+	case "domblklist":
+		return []byte(" Target   Source\n----\n vda      /var/lib/libvirt/images/old.qcow2\n sda      -\n"), nil
+	case "vol-dumpxml":
+		if args[3] == "notes.img" {
+			return []byte(`<volume><capacity>10</capacity><target><format type='vmdk'/></target></volume>`), nil
+		}
+		return []byte(`<volume><capacity unit='bytes'>86000000000</capacity><target><format type='qcow2'/></target></volume>`), nil
 	case "net-list":
 		return []byte("default\n"), nil
 	case "domstate":
@@ -106,6 +117,9 @@ func TestVirtualMachineCreateOptionsListsISOsAndNetworks(t *testing.T) {
 	if options.PoolAvailableBytes != 10<<30 || len(options.Networks) != 1 || options.TPMAvailable {
 		t.Fatalf("unexpected options %+v", options)
 	}
+	if len(options.Disks) != 1 || options.Disks[0].Path != "/srv/iso images/kali.qcow2" || options.Disks[0].Format != "qcow2" || options.Disks[0].CapacityBytes != 86000000000 {
+		t.Fatalf("expected only the unused qcow2 disk, got %+v", options.Disks)
+	}
 	if len(options.Images) != 2 || options.Images[0].Path != "/var/lib/libvirt/images/debian.iso" || options.Images[1].Path != "/srv/iso images/Win 11.ISO" || options.Images[1].Name != "Win 11.ISO" {
 		t.Fatalf("unexpected images %+v", options.Images)
 	}
@@ -138,7 +152,7 @@ func TestVirtualMachineCreateRequestValidation(t *testing.T) {
 }
 
 func TestBuildDomainXMLUsesOSDefaults(t *testing.T) {
-	linux, err := buildDomainXML(CreateVirtualMachineRequest{Name: "web", OS: "linux", VCPUs: 2, MemoryMiB: 1024, InstallImage: "/isos/debian.iso", Network: "default"}, "/images/web.qcow2", true)
+	linux, err := buildDomainXML(CreateVirtualMachineRequest{Name: "web", OS: "linux", VCPUs: 2, MemoryMiB: 1024, InstallImage: "/isos/debian.iso", Network: "default"}, "/images/web.qcow2", "qcow2", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +164,7 @@ func TestBuildDomainXMLUsesOSDefaults(t *testing.T) {
 	if strings.Contains(string(linux), "tpm") || strings.Contains(string(linux), "secure-boot") {
 		t.Errorf("linux domain must not require TPM or secure boot:\n%s", linux)
 	}
-	windows, err := buildDomainXML(CreateVirtualMachineRequest{Name: "win", OS: "windows", VCPUs: 4, MemoryMiB: 4096, Network: "default"}, "/images/win.qcow2", true)
+	windows, err := buildDomainXML(CreateVirtualMachineRequest{Name: "win", OS: "windows", VCPUs: 4, MemoryMiB: 4096, Network: "default"}, "/images/win.qcow2", "qcow2", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,5 +226,56 @@ func TestCreateVirtualMachineHandler(t *testing.T) {
 	recorder, body = postCreateVM(t, `{"name":"noboot","os":"other","vcpus":1,"memoryMiB":512,"diskGiB":1,"start":true}`)
 	if recorder.Code != http.StatusCreated || body["started"] != false || body["startError"] == "" {
 		t.Fatalf("start failure should keep the created VM: %d %v", recorder.Code, body)
+	}
+}
+
+func TestBuildDomainXMLBIOSImport(t *testing.T) {
+	bios, err := buildDomainXML(CreateVirtualMachineRequest{Name: "kali", OS: "windows", VCPUs: 2, MemoryMiB: 2048, Network: "default", Firmware: "bios"}, "/srv/kali.img", "raw", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, unwanted := range []string{"firmware=", "secure-boot", "smm"} {
+		if strings.Contains(string(bios), unwanted) {
+			t.Errorf("BIOS domain must not contain %s:\n%s", unwanted, bios)
+		}
+	}
+	if !strings.Contains(string(bios), `<driver name="qemu" type="raw">`) {
+		t.Errorf("expected raw disk driver:\n%s", bios)
+	}
+}
+
+func TestCreateVirtualMachineImportsExistingDisk(t *testing.T) {
+	fake := withFakeLibvirt(t)
+	recorder, body := postCreateVM(t, `{"name":"kali","os":"linux","vcpus":2,"memoryMiB":2048,"diskGiB":0,"sourceDisk":"/srv/iso images/kali.qcow2","firmware":"bios","network":"default"}`)
+	if recorder.Code != http.StatusCreated || body["diskPath"] != "/srv/iso images/kali.qcow2" {
+		t.Fatalf("import failed: %d %v", recorder.Code, body)
+	}
+	if !strings.Contains(fake.defined, `<source file="/srv/iso images/kali.qcow2">`) || strings.Contains(fake.defined, "firmware=") {
+		t.Fatalf("unexpected imported domain %s", fake.defined)
+	}
+	for _, call := range fake.calls {
+		if strings.Contains(call, "vol-create-as") || strings.Contains(call, "vol-delete") {
+			t.Fatalf("import must not create or delete volumes: %v", fake.calls)
+		}
+	}
+	for name, body := range map[string]string{
+		"disk in use":      `{"name":"x","os":"linux","vcpus":1,"memoryMiB":512,"sourceDisk":"/var/lib/libvirt/images/old.qcow2"}`,
+		"unsupported vmdk": `{"name":"x","os":"linux","vcpus":1,"memoryMiB":512,"sourceDisk":"/srv/iso images/notes.img"}`,
+		"arbitrary path":   `{"name":"x","os":"linux","vcpus":1,"memoryMiB":512,"sourceDisk":"/etc/shadow"}`,
+		"with iso":         `{"name":"x","os":"linux","vcpus":1,"memoryMiB":512,"sourceDisk":"/srv/iso images/kali.qcow2","installImage":"/var/lib/libvirt/images/debian.iso"}`,
+		"bad firmware":     `{"name":"x","os":"linux","vcpus":1,"memoryMiB":512,"sourceDisk":"/srv/iso images/kali.qcow2","firmware":"coreboot"}`,
+	} {
+		if recorder, _ := postCreateVM(t, body); recorder.Code != http.StatusBadRequest {
+			t.Errorf("%s: status %d (%s)", name, recorder.Code, recorder.Body)
+		}
+	}
+	fake.failDef = true
+	if recorder, _ := postCreateVM(t, `{"name":"kali2","os":"linux","vcpus":1,"memoryMiB":512,"sourceDisk":"/srv/iso images/kali.qcow2"}`); recorder.Code != http.StatusBadGateway {
+		t.Fatalf("define failure: %d", recorder.Code)
+	}
+	for _, call := range fake.calls {
+		if strings.Contains(call, "vol-delete") {
+			t.Fatal("a failed import must never delete the source disk")
+		}
 	}
 }

@@ -46,12 +46,22 @@ type VirtualMachineImage struct {
 	Pool string `json:"pool"`
 }
 
+// VirtualMachineDisk is an existing disk image that no libvirt domain uses.
+type VirtualMachineDisk struct {
+	Name          string `json:"name"`
+	Path          string `json:"path"`
+	Pool          string `json:"pool"`
+	Format        string `json:"format"`
+	CapacityBytes int64  `json:"capacityBytes"`
+}
+
 type VirtualMachineCreateOptions struct {
 	Available          bool                  `json:"available"`
 	Reason             string                `json:"reason,omitempty"`
 	Pool               string                `json:"pool"`
 	PoolAvailableBytes int64                 `json:"poolAvailableBytes"`
 	Images             []VirtualMachineImage `json:"images"`
+	Disks              []VirtualMachineDisk  `json:"disks"`
 	Networks           []string              `json:"networks"`
 	HostCPUs           int                   `json:"hostCpus"`
 	HostMemoryMiB      int                   `json:"hostMemoryMiB"`
@@ -65,6 +75,8 @@ type CreateVirtualMachineRequest struct {
 	MemoryMiB    int    `json:"memoryMiB"`
 	DiskGiB      int    `json:"diskGiB"`
 	InstallImage string `json:"installImage"`
+	SourceDisk   string `json:"sourceDisk"`
+	Firmware     string `json:"firmware"`
 	Network      string `json:"network"`
 	Start        bool   `json:"start"`
 }
@@ -104,6 +116,7 @@ func collectVirtualMachineCreateOptions(ctx context.Context) VirtualMachineCreat
 	options := VirtualMachineCreateOptions{
 		Pool:          vmCreatePool,
 		Images:        []VirtualMachineImage{},
+		Disks:         []VirtualMachineDisk{},
 		Networks:      []string{},
 		HostCPUs:      runtime.NumCPU(),
 		HostMemoryMiB: hostMemoryMiB(),
@@ -126,6 +139,7 @@ func collectVirtualMachineCreateOptions(ctx context.Context) VirtualMachineCreat
 		return options
 	}
 	defaultFound := false
+	inUse := domainDiskSources(ctx)
 	for _, pool := range nonEmptyLines(pools) {
 		info, err := poolInfo(ctx, pool)
 		if err != nil || info.Type != "dir" {
@@ -135,10 +149,25 @@ func collectVirtualMachineCreateOptions(ctx context.Context) VirtualMachineCreat
 			defaultFound = true
 			options.PoolAvailableBytes = info.Available
 		}
-		options.Images = append(options.Images, poolISOs(ctx, pool, info.Target.Path)...)
+		// Pick up files copied into the pool directory since libvirt last scanned it.
+		_, _ = virshText(ctx, "", "pool-refresh", "--pool", pool)
+		for _, volume := range poolVolumes(ctx, pool, info.Target.Path) {
+			lower := strings.ToLower(volume.Path)
+			switch {
+			case strings.HasSuffix(lower, ".iso"):
+				options.Images = append(options.Images, volume)
+			case diskImageSuffix(lower) && !inUse[volume.Path]:
+				if disk, ok := diskVolume(ctx, volume); ok {
+					options.Disks = append(options.Disks, disk)
+				}
+			}
+		}
 	}
 	sort.Slice(options.Images, func(i, j int) bool {
 		return strings.ToLower(options.Images[i].Name) < strings.ToLower(options.Images[j].Name)
+	})
+	sort.Slice(options.Disks, func(i, j int) bool {
+		return strings.ToLower(options.Disks[i].Name) < strings.ToLower(options.Disks[j].Name)
 	})
 
 	if networks, err := virshText(ctx, "--readonly", "net-list", "--name"); err == nil {
@@ -165,8 +194,60 @@ func poolInfo(ctx context.Context, pool string) (poolXML, error) {
 	return info, err
 }
 
-// poolISOs parses the "Name Path" table of virsh vol-list for a directory pool.
-func poolISOs(ctx context.Context, pool, poolPath string) []VirtualMachineImage {
+func diskImageSuffix(path string) bool {
+	return strings.HasSuffix(path, ".qcow2") || strings.HasSuffix(path, ".img") || strings.HasSuffix(path, ".raw")
+}
+
+type volumeXML struct {
+	Capacity int64 `xml:"capacity"`
+	Target   struct {
+		Format struct {
+			Type string `xml:"type,attr"`
+		} `xml:"format"`
+	} `xml:"target"`
+}
+
+// diskVolume reads the volume format from libvirt; only qcow2 and raw are offered.
+func diskVolume(ctx context.Context, volume VirtualMachineImage) (VirtualMachineDisk, bool) {
+	text, err := virshText(ctx, "--readonly", "vol-dumpxml", "--pool", volume.Pool, volume.Name)
+	if err != nil {
+		return VirtualMachineDisk{}, false
+	}
+	var info volumeXML
+	if xml.Unmarshal([]byte(text), &info) != nil {
+		return VirtualMachineDisk{}, false
+	}
+	format := info.Target.Format.Type
+	if format != "qcow2" && format != "raw" {
+		return VirtualMachineDisk{}, false
+	}
+	return VirtualMachineDisk{Name: volume.Name, Path: volume.Path, Pool: volume.Pool, Format: format, CapacityBytes: info.Capacity}, true
+}
+
+// domainDiskSources returns every file path attached to a defined domain, so
+// a disk that already belongs to another VM is never offered for import.
+func domainDiskSources(ctx context.Context) map[string]bool {
+	sources := map[string]bool{}
+	names, err := virshText(ctx, "--readonly", "list", "--all", "--name")
+	if err != nil {
+		return sources
+	}
+	for _, name := range nonEmptyLines(names) {
+		text, err := virshText(ctx, "--readonly", "domblklist", "--domain", name)
+		if err != nil {
+			continue
+		}
+		for _, line := range nonEmptyLines(text) {
+			if index := strings.Index(line, " /"); index >= 0 {
+				sources[strings.TrimSpace(line[index+1:])] = true
+			}
+		}
+	}
+	return sources
+}
+
+// poolVolumes parses the "Name Path" table of virsh vol-list for a directory pool.
+func poolVolumes(ctx context.Context, pool, poolPath string) []VirtualMachineImage {
 	images := []VirtualMachineImage{}
 	if poolPath == "" {
 		return images
@@ -183,7 +264,7 @@ func poolISOs(ctx context.Context, pool, poolPath string) []VirtualMachineImage 
 		}
 		name := strings.TrimSpace(line[:index])
 		path := strings.TrimSpace(line[index+1:])
-		if name == "" || !strings.HasSuffix(strings.ToLower(path), ".iso") || strings.ContainsAny(path, "\x00\r\n") {
+		if name == "" || strings.ContainsAny(path, "\x00\r\n") {
 			continue
 		}
 		images = append(images, VirtualMachineImage{Name: name, Path: path, Pool: pool})
@@ -220,6 +301,15 @@ func hostMemoryMiB() int {
 	return 0
 }
 
+func (options VirtualMachineCreateOptions) disk(path string) (VirtualMachineDisk, bool) {
+	for _, disk := range options.Disks {
+		if disk.Path == path {
+			return disk, true
+		}
+	}
+	return VirtualMachineDisk{}, false
+}
+
 func (req *CreateVirtualMachineRequest) validate(options VirtualMachineCreateOptions) error {
 	req.Name = strings.TrimSpace(req.Name)
 	if !vmNamePattern.MatchString(req.Name) {
@@ -240,7 +330,21 @@ func (req *CreateVirtualMachineRequest) validate(options VirtualMachineCreateOpt
 	if req.MemoryMiB < vmMinMemoryMiB || (options.HostMemoryMiB > 0 && req.MemoryMiB > options.HostMemoryMiB) {
 		return fmt.Errorf("memory must be between %d MiB and the host total (%d MiB)", vmMinMemoryMiB, options.HostMemoryMiB)
 	}
-	if req.DiskGiB < vmMinDiskGiB || req.DiskGiB > vmMaxDiskGiB {
+	switch req.Firmware {
+	case "":
+		req.Firmware = "uefi"
+	case "uefi", "bios":
+	default:
+		return errors.New(`firmware must be "uefi" or "bios"`)
+	}
+	if req.SourceDisk != "" {
+		if req.InstallImage != "" {
+			return errors.New("an imported disk cannot be combined with an installation image")
+		}
+		if _, ok := options.disk(req.SourceDisk); !ok {
+			return errors.New("the disk to import must be an unused qcow2 or raw volume listed in an active libvirt storage pool")
+		}
+	} else if req.DiskGiB < vmMinDiskGiB || req.DiskGiB > vmMaxDiskGiB {
 		return fmt.Errorf("disk size must be between %d and %d GiB", vmMinDiskGiB, vmMaxDiskGiB)
 	}
 	if req.InstallImage != "" {
@@ -304,7 +408,7 @@ type stateXML struct {
 }
 
 type osXML struct {
-	Firmware string `xml:"firmware,attr"`
+	Firmware string `xml:"firmware,attr,omitempty"`
 	Type     struct {
 		Arch    string `xml:"arch,attr"`
 		Machine string `xml:"machine,attr"`
@@ -403,12 +507,15 @@ type devicesXML struct {
 	} `xml:"rng,omitempty"`
 }
 
-func buildDomainXML(req CreateVirtualMachineRequest, diskPath string, tpm bool) ([]byte, error) {
+func buildDomainXML(req CreateVirtualMachineRequest, diskPath, diskFormat string, tpm bool) ([]byte, error) {
 	windows := req.OS == "windows"
+	uefi := req.Firmware != "bios"
 	d := domainXML{Type: "kvm", Name: req.Name, VCPU: req.VCPUs}
 	d.Memory = sizedXML{Unit: "MiB", Value: req.MemoryMiB}
 	d.Current = d.Memory
-	d.OS.Firmware = "efi"
+	if uefi {
+		d.OS.Firmware = "efi"
+	}
 	d.OS.Type.Arch, d.OS.Type.Machine, d.OS.Type.Value = "x86_64", "q35", "hvm"
 	d.Features.ACPI, d.Features.APIC = &struct{}{}, &struct{}{}
 	d.CPU.Mode = "host-passthrough"
@@ -420,9 +527,11 @@ func buildDomainXML(req CreateVirtualMachineRequest, diskPath string, tpm bool) 
 		// Windows installers lack virtio drivers: use emulated devices that work out of the box.
 		diskBus, nicModel, video = "sata", "e1000e", "vga"
 		d.Clock.Offset = "localtime"
-		d.Features.SMM = &stateXML{State: "on"}
 		d.Features.HyperV = &hypervXML{Relaxed: stateXML{"on"}, VAPIC: stateXML{"on"}}
 		d.Features.HyperV.Spinlocks.State, d.Features.HyperV.Spinlocks.Retries = "on", 8191
+	}
+	if windows && uefi {
+		d.Features.SMM = &stateXML{State: "on"}
 		d.OS.FirmwareFeatures = &struct {
 			Features []struct {
 				Enabled string `xml:"enabled,attr"`
@@ -439,7 +548,7 @@ func buildDomainXML(req CreateVirtualMachineRequest, diskPath string, tpm bool) 
 
 	var disk diskXML
 	disk.Type, disk.Device = "file", "disk"
-	disk.Driver.Name, disk.Driver.Type = "qemu", "qcow2"
+	disk.Driver.Name, disk.Driver.Type = "qemu", diskFormat
 	disk.Source.File = diskPath
 	disk.Target.Dev, disk.Target.Bus = "vda", diskBus
 	if windows {
@@ -503,6 +612,18 @@ func createVirtualMachine(ctx context.Context, req CreateVirtualMachineRequest, 
 	if _, err := virshText(ctx, "--readonly", "domstate", "--domain", req.Name); err == nil {
 		return result, http.StatusConflict, fmt.Errorf("a virtual machine named %q already exists", req.Name)
 	}
+	if req.OS == "windows" && !options.TPMAvailable {
+		result.Warnings = append(result.Warnings, "swtpm is not installed, so the guest has no TPM. Windows 11 setup requires one (sudo apt install swtpm).")
+	}
+	if req.SourceDisk != "" {
+		disk, ok := options.disk(req.SourceDisk)
+		if !ok {
+			return result, http.StatusBadRequest, errors.New("the disk to import is no longer available")
+		}
+		// The imported image is used in place and never deleted by CoreOps.
+		result.DiskPath = disk.Path
+		return defineAndStart(ctx, req, result, disk.Path, disk.Format, options.TPMAvailable, func() {})
+	}
 	volume := req.Name + ".qcow2"
 	if _, err := virshText(ctx, "--readonly", "vol-info", "--pool", vmCreatePool, volume); err == nil {
 		return result, http.StatusConflict, fmt.Errorf("a disk %q already exists in the %q pool; remove it or choose another name", volume, vmCreatePool)
@@ -511,10 +632,6 @@ func createVirtualMachine(ctx context.Context, req CreateVirtualMachineRequest, 
 	if options.PoolAvailableBytes > 0 && sizeBytes > options.PoolAvailableBytes {
 		result.Warnings = append(result.Warnings, fmt.Sprintf("The disk is thin-provisioned and can grow beyond the %d GiB currently free in the %q pool.", options.PoolAvailableBytes>>30, vmCreatePool))
 	}
-	if req.OS == "windows" && !options.TPMAvailable {
-		result.Warnings = append(result.Warnings, "swtpm is not installed, so the guest has no TPM. Windows 11 setup requires one (sudo apt install swtpm).")
-	}
-
 	if _, err := virshText(ctx, "", "vol-create-as", "--pool", vmCreatePool, "--name", volume, "--capacity", strconv.FormatInt(sizeBytes, 10), "--format", "qcow2"); err != nil {
 		return result, http.StatusBadGateway, fmt.Errorf("unable to create the disk: %s", err)
 	}
@@ -530,8 +647,11 @@ func createVirtualMachine(ctx context.Context, req CreateVirtualMachineRequest, 
 		return result, http.StatusBadGateway, errors.New("unable to resolve the new disk path")
 	}
 	result.DiskPath = diskPath
+	return defineAndStart(ctx, req, result, diskPath, "qcow2", options.TPMAvailable, cleanup)
+}
 
-	domain, err := buildDomainXML(req, diskPath, options.TPMAvailable)
+func defineAndStart(ctx context.Context, req CreateVirtualMachineRequest, result CreateVirtualMachineResponse, diskPath, diskFormat string, tpm bool, cleanup func()) (CreateVirtualMachineResponse, int, error) {
+	domain, err := buildDomainXML(req, diskPath, diskFormat, tpm)
 	if err != nil {
 		cleanup()
 		return result, http.StatusInternalServerError, err

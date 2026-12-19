@@ -396,6 +396,81 @@ test("admin creates a virtual machine with a size preset and ISO", async ({
     memoryMiB: 4096,
     diskGiB: 64,
     installImage: "/var/lib/libvirt/images/win11-es.iso",
+    sourceDisk: "",
+    firmware: "uefi",
+    network: "default",
+    start: true,
+  });
+});
+
+test("admin imports an existing qcow2 disk as a BIOS virtual machine", async ({
+  page,
+}) => {
+  await mockDashboard(page);
+  let created: Record<string, unknown> | null = null;
+  await page.route("**/api/v1/virtual-machines", (route) => {
+    if (route.request().method() === "POST") {
+      created = route.request().postDataJSON();
+      return route.fulfill({
+        status: 201,
+        json: {
+          name: "kali",
+          diskPath: "/home/pepe/Downloads/kali-linux-2026.3-qemu-amd64.qcow2",
+          started: true,
+          warnings: [],
+        },
+      });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.route("**/api/v1/virtual-machines/create-options", (route) =>
+    route.fulfill({
+      json: {
+        available: true,
+        pool: "default",
+        poolAvailableBytes: 18 * 2 ** 30,
+        images: [],
+        disks: [
+          {
+            name: "kali-linux-2026.3-qemu-amd64.qcow2",
+            path: "/home/pepe/Downloads/kali-linux-2026.3-qemu-amd64.qcow2",
+            pool: "Downloads-1",
+            format: "qcow2",
+            capacityBytes: 86000000000,
+          },
+        ],
+        networks: ["default"],
+        hostCpus: 8,
+        hostMemoryMiB: 16000,
+        tpmAvailable: true,
+      },
+    }),
+  );
+  await page.goto("/");
+  await nav(page, "Virtual machines");
+  await page.getByRole("button", { name: "Create VM", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Create virtual machine" });
+  await dialog.getByLabel("Name").fill("kali");
+  await dialog.getByRole("radio", { name: "Import existing disk" }).click();
+  await expect(dialog.getByLabel("Installation media")).toHaveCount(0);
+  await dialog
+    .getByLabel("Disk image")
+    .selectOption("/home/pepe/Downloads/kali-linux-2026.3-qemu-amd64.qcow2");
+  await expect(
+    dialog.getByRole("radio", { name: "BIOS (legacy)" }),
+  ).toHaveAttribute("aria-checked", "true");
+  await expect(dialog.getByText(/qcow2 disk kali-linux/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Create and start" }).click();
+  await expect(dialog.getByText("kali created")).toBeVisible();
+  expect(created).toEqual({
+    name: "kali",
+    os: "linux",
+    vcpus: 2,
+    memoryMiB: 4096,
+    diskGiB: 0,
+    installImage: "",
+    sourceDisk: "/home/pepe/Downloads/kali-linux-2026.3-qemu-amd64.qcow2",
+    firmware: "bios",
     network: "default",
     start: true,
   });

@@ -55,6 +55,9 @@ export default function CreateVirtualMachineDialog({
   const [name, setName] = useState("");
   const [os, setOS] = useState<VirtualMachineOS>("linux");
   const [image, setImage] = useState("");
+  const [source, setSource] = useState<"iso" | "disk">("iso");
+  const [disk, setDisk] = useState("");
+  const [firmware, setFirmware] = useState<"uefi" | "bios">("uefi");
   const [size, setSize] = useState<SizeKey>("medium");
   const [vcpus, setVcpus] = useState("2");
   const [memoryGiB, setMemoryGiB] = useState("4");
@@ -111,6 +114,18 @@ export default function CreateVirtualMachineDialog({
     };
   }, [size, vcpus, memoryGiB, diskGiB, hostCpus, hostMemoryMiB, os]);
 
+  const importing = source === "disk";
+  const selectedDisk = options?.disks?.find((item) => item.path === disk);
+  const chooseSource = (value: "iso" | "disk") => {
+    setSource(value);
+    // Prebuilt images (Kali, cloud images) usually boot with legacy BIOS.
+    setFirmware(value === "disk" ? "bios" : "uefi");
+  };
+  const chooseDisk = (path: string) => {
+    setDisk(path);
+    const selected = options?.disks?.find((item) => item.path === path);
+    if (selected) setOS(guessOS(selected.name));
+  };
   const chooseImage = (path: string) => {
     setImage(path);
     const selected = options?.images.find((item) => item.path === path);
@@ -129,8 +144,10 @@ export default function CreateVirtualMachineDialog({
         os,
         vcpus: resources.vcpus,
         memoryMiB: resources.memoryMiB,
-        diskGiB: resources.diskGiB,
-        installImage: image,
+        diskGiB: importing ? 0 : resources.diskGiB,
+        installImage: importing ? "" : image,
+        sourceDisk: importing ? disk : "",
+        firmware,
         network,
         start,
       });
@@ -174,7 +191,10 @@ export default function CreateVirtualMachineDialog({
             <h2 id="vm-create-title">
               <MonitorCog size={20} /> Create virtual machine
             </h2>
-            <p>New QEMU/KVM guest on qemu:///system with UEFI firmware.</p>
+            <p>
+              New QEMU/KVM guest on qemu:///system, installed from an ISO or
+              from an existing disk image.
+            </p>
           </div>
           <button
             type="button"
@@ -238,6 +258,31 @@ export default function CreateVirtualMachineDialog({
         ) : (
           <form onSubmit={(event) => void submit(event)} aria-busy={pending}>
             <fieldset disabled={pending}>
+              <div className="vm-create-field">
+                <span>Source</span>
+                <div
+                  className="container-create-modes"
+                  role="radiogroup"
+                  aria-label="Source"
+                >
+                  {(
+                    [
+                      ["iso", "Install from ISO"],
+                      ["disk", "Import existing disk"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      type="button"
+                      role="radio"
+                      key={value}
+                      aria-checked={source === value}
+                      onClick={() => chooseSource(value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="container-create-grid">
                 <label>
                   Name
@@ -252,22 +297,48 @@ export default function CreateVirtualMachineDialog({
                     autoComplete="off"
                   />
                 </label>
-                <label>
-                  Installation media
-                  <select
-                    value={image}
-                    onChange={(event) => chooseImage(event.target.value)}
-                  >
-                    <option value="">None (empty disk)</option>
-                    {options?.images.map((item) => (
-                      <option key={item.path} value={item.path}>
-                        {item.name} · {item.pool}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                {importing ? (
+                  <label>
+                    Disk image
+                    <select
+                      required
+                      value={disk}
+                      onChange={(event) => chooseDisk(event.target.value)}
+                    >
+                      <option value="">Choose a disk…</option>
+                      {options?.disks?.map((item) => (
+                        <option key={item.path} value={item.path}>
+                          {item.name} · {item.pool} ·{" "}
+                          {formatGiB(item.capacityBytes)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <label>
+                    Installation media
+                    <select
+                      value={image}
+                      onChange={(event) => chooseImage(event.target.value)}
+                    >
+                      <option value="">None (empty disk)</option>
+                      {options?.images.map((item) => (
+                        <option key={item.path} value={item.path}>
+                          {item.name} · {item.pool}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               </div>
-              {options?.images.length === 0 && (
+              {importing && (
+                <p className="container-create-help">
+                  {options?.disks?.length
+                    ? "The image is used in place, not copied. QEMU must be able to read its folder. Supported formats: qcow2 and raw (.qcow2, .img, .raw) not attached to another VM."
+                    : "No unused qcow2 or raw disk images found. Put the image in a libvirt storage pool directory, such as /var/lib/libvirt/images, and reopen this dialog."}
+                </p>
+              )}
+              {!importing && options?.images.length === 0 && (
                 <p className="container-create-help">
                   No ISO images found. Copy an .iso into a libvirt storage pool
                   directory, such as /var/lib/libvirt/images, and reopen this
@@ -331,9 +402,19 @@ export default function CreateVirtualMachineDialog({
                 <span className="container-create-help">
                   {resources.vcpus} vCPU ·{" "}
                   {(resources.memoryMiB / 1024).toLocaleString()} GiB RAM ·{" "}
-                  {resources.diskGiB} GiB disk in pool “{options?.pool}” (
-                  {formatGiB(options?.poolAvailableBytes || 0)} free, grows on
-                  demand)
+                  {importing ? (
+                    selectedDisk ? (
+                      `${selectedDisk.format} disk ${selectedDisk.name} (${formatGiB(selectedDisk.capacityBytes)})`
+                    ) : (
+                      "existing disk"
+                    )
+                  ) : (
+                    <>
+                      {resources.diskGiB} GiB disk in pool “{options?.pool}” (
+                      {formatGiB(options?.poolAvailableBytes || 0)} free, grows
+                      on demand)
+                    </>
+                  )}
                 </span>
               </div>
               {size === "custom" && (
@@ -364,23 +445,57 @@ export default function CreateVirtualMachineDialog({
                       onChange={(event) => setMemoryGiB(event.target.value)}
                     />
                   </label>
-                  <label>
-                    Disk (GiB)
-                    <input
-                      required
-                      type="number"
-                      min={1}
-                      max={4096}
-                      value={diskGiB}
-                      onChange={(event) => setDiskGiB(event.target.value)}
-                    />
-                  </label>
+                  {!importing && (
+                    <label>
+                      Disk (GiB)
+                      <input
+                        required
+                        type="number"
+                        min={1}
+                        max={4096}
+                        value={diskGiB}
+                        onChange={(event) => setDiskGiB(event.target.value)}
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
+              {importing && (
+                <div className="vm-create-field">
+                  <span>Boot firmware</span>
+                  <div
+                    className="container-create-modes"
+                    role="radiogroup"
+                    aria-label="Boot firmware"
+                  >
+                    {(
+                      [
+                        ["bios", "BIOS (legacy)"],
+                        ["uefi", "UEFI"],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <button
+                        type="button"
+                        role="radio"
+                        key={value}
+                        aria-checked={firmware === value}
+                        onClick={() => setFirmware(value)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="container-create-help">
+                    Must match how the image was installed. Prebuilt images such
+                    as Kali QEMU use BIOS; recent Windows installs use UEFI.
+                  </span>
                 </div>
               )}
               {os === "windows" && (
                 <p className="container-create-help">
                   Windows guests use SATA disk and e1000e network so the
-                  installer works without extra drivers, plus Secure Boot
+                  installer works without extra drivers
+                  {firmware === "uefi" ? ", plus Secure Boot" : ""}
                   {options?.tpmAvailable ? " and an emulated TPM 2.0." : "."}
                 </p>
               )}

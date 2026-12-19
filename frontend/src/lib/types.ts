@@ -244,12 +244,20 @@ export interface VirtualMachineImage {
   path: string;
   pool: string;
 }
+export interface VirtualMachineDisk {
+  name: string;
+  path: string;
+  pool: string;
+  format: "qcow2" | "raw";
+  capacityBytes: number;
+}
 export interface VirtualMachineCreateOptions {
   available: boolean;
   reason?: string;
   pool: string;
   poolAvailableBytes: number;
   images: VirtualMachineImage[];
+  disks?: VirtualMachineDisk[];
   networks: string[];
   hostCpus: number;
   hostMemoryMiB: number;
@@ -263,6 +271,8 @@ export interface CreateVirtualMachineInput {
   memoryMiB: number;
   diskGiB: number;
   installImage: string;
+  sourceDisk: string;
+  firmware: "uefi" | "bios";
   network: string;
   start: boolean;
 }

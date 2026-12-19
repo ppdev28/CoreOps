@@ -10,6 +10,18 @@ Fronteras: navegador/WebView → red/proxy TLS → HTTP/auth → capacidad → a
 
 ## Controles presentes
 
+### Dependencias y creación de VMs en CoreOps 0.1.7
+
+La entrega compila con Go 1.26.12 y `golang.org/x/net` 0.64.0, que corrigen
+GO-2026-7049, GO-2026-7051 y GO-2026-7052 detectados por `govulncheck` tras
+publicar 0.1.6. `govulncheck` vuelve a no encontrar llamadas vulnerables.
+
+La creación e importación de VMs es sólo admin y usa la capacidad `libvirt`
+existente. El backend nunca acepta rutas libres: la ISO, el disco importado y
+la red deben figurar en las listas que libvirt devuelve en la misma petición.
+Los discos importados se usan en su ubicación y CoreOps no los borra. La
+consola VNC escucha sólo en loopback. [Máquinas virtuales](modules/virtual-machines.md).
+
 ### Dependencias para CoreOps 0.1.5
 
 La entrega usa la revisión corregida de Gorilla WebSocket y OpenTelemetry

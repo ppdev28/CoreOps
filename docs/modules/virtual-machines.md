@@ -43,7 +43,26 @@ SATA y red e1000e para instalar sin drivers adicionales, Secure Boot, SMM,
 enlightenments Hyper-V, reloj local y TPM 2.0 emulado si `swtpm` existe.
 
 Sólo hosts x86_64. No se incluyen todavía: borrado de máquinas, consola web,
-cloud-init, plantillas ni discos en otros pools.
+cloud-init ni plantillas.
+
+## Importar un disco existente — 2026-12-19
+
+Desde 0.1.7 el diálogo tiene dos orígenes: **Install from ISO** e **Import
+existing disk**. Las opciones refrescan los pools `dir` activos
+(`pool-refresh`) y ofrecen sus volúmenes `.qcow2`, `.img` y `.raw` con formato
+qcow2 o raw según `vol-dumpxml`, excluyendo los que ya usa algún dominio
+(`domblklist`). El cuerpo admite `sourceDisk`, incompatible con
+`installImage`, y `firmware` (`uefi` por defecto o `bios`). Al importar, el
+diálogo propone BIOS, porque las imágenes precompiladas como Kali QEMU usan
+MBR. El disco se usa en su ubicación, sin copiarlo ni crear volúmenes, y
+CoreOps nunca lo borra, ni siquiera si falla `define`. Con BIOS no se añaden
+Secure Boot ni SMM.
+
+QEMU (`libvirt-qemu`) necesita poder atravesar la carpeta del disco. En
+`ppserver` se concedió sólo paso a `/home/pepe` con
+`setfacl -m u:libvirt-qemu:--x /home/pepe` para usar `~/Downloads`. Si el
+arranque falla por permisos, la VM queda definida y la respuesta incluye
+`startError`.
 
 ## Validación
 
@@ -52,3 +71,6 @@ validación, XML por sistema, conflictos, rutas arbitrarias, limpieza del
 volumen y fallo de arranque. Los XML generados se validaron con
 `virt-xml-validate`. El escenario web `admin creates a virtual machine`
 comprueba la deducción de Windows por ISO, el tamaño y el cuerpo enviado.
+`admin imports an existing qcow2 disk` cubre la importación con BIOS. La
+imagen real de Kali 2026.3 se importó con el código del backend y arrancó
+hasta la pantalla de inicio de sesión.
