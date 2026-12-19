@@ -1,40 +1,40 @@
 -----BEGIN PGP SIGNED MESSAGE-----
 Hash: SHA256
 
-Valid-Until: Thu, 17 Dec 2026 12:00:51 +0000
+Valid-Until: Sat, 02 Jan 2027 18:00:32 +0000
 Acquire-By-Hash: yes
 Architectures: amd64 arm64
 Codename: stable
 Components: main
-Date: Thu, 03 Dec 2026 12:00:51 +0000
+Date: Sat, 19 Dec 2026 18:00:32 +0000
 Description: CoreOps signed package repository
 Label: CoreOps
 Origin: CoreOps
 Suite: stable
 MD5Sum:
- fa223963e295055603f670f35ad48f71             4765 main/binary-amd64/Packages
- ddb4904600eed363cc0b2a1c09d8b601             1134 main/binary-amd64/Packages.gz
- 7517c3d199b9db02b50009ab96f8bf55             4765 main/binary-arm64/Packages
- d233fbcb67b3df75e27b174691b81f62             1136 main/binary-arm64/Packages.gz
+ 68d1b1f97aba4e66f95321e3f889defc             5560 main/binary-amd64/Packages
+ efbc3b5362c07caeeb5aff5508ee603f             1247 main/binary-amd64/Packages.gz
+ e9fa92829482904c4aa9973c9732fbcf             5560 main/binary-arm64/Packages
+ 3065dca49a5b5ae2192310601816cc82             1249 main/binary-arm64/Packages.gz
 SHA1:
- a0cb47e3535ff438f1052cdb84d3c55ab29dd726             4765 main/binary-amd64/Packages
- 69cdcc7f2498bb3f28e1d46b0aaf49dbbafd4e10             1134 main/binary-amd64/Packages.gz
- 6ab96e1c5b8bbfe5ce397430376c30072b31c238             4765 main/binary-arm64/Packages
- 038e9dae87e6ccada428051542b93aac816aef27             1136 main/binary-arm64/Packages.gz
+ 750ac85c20ed1037378eacd98fb8455075b74522             5560 main/binary-amd64/Packages
+ 98e01c07d279057c5e39ca513ed5af538abddf8f             1247 main/binary-amd64/Packages.gz
+ 6a3213e6b81b7a994c87664e3be0ce4d20d5b269             5560 main/binary-arm64/Packages
+ 32762593b3b7cc7e9273e6efb49f3f0972fc9445             1249 main/binary-arm64/Packages.gz
 SHA256:
- 9d9fd7edb5278ef4eb459dbffe231b8eb7651954b2f6a845271175de27ba443e             4765 main/binary-amd64/Packages
- 92ed718a4aab2e5f474c7bb8af2b1199cee91c0bb9756b94230003768fc457bb             1134 main/binary-amd64/Packages.gz
- f59a65e6afd049bd9d003914bfa528f158196b8cd78c467ca7f54ebd6bfe787a             4765 main/binary-arm64/Packages
- 766bdbbcd1cdc930a35c67a4442ec4653b7aa0def845a2246179b51fb07632ce             1136 main/binary-arm64/Packages.gz
+ 5066f2aea7d14d266d35a4d68967f8152297f786defc68737283fa13edb1229a             5560 main/binary-amd64/Packages
+ c63adffdf77a4dbfc8942304f968c4fae8a92a97422535b30b6a185c9ce68251             1247 main/binary-amd64/Packages.gz
+ 0b0a01dbf2656529aeaee17c03e201e49652fc8b0928222f10f1b2e05baa05e2             5560 main/binary-arm64/Packages
+ 981c341185fd38f8a03540340dd5a40b2f362c11b327820203dc481e0bceb9fb             1249 main/binary-arm64/Packages.gz
 SHA512:
- e0508d0cd99734c75dd008333e1286a11fa2d92e47103678523fa964d745df9b3567ff31ee5e838d07d47c2611a30f2cfdc7a52eab84df5be2eb135d6ef5b278             4765 main/binary-amd64/Packages
- 8c6c414e119863a60b37a0694482a6e76528fa63911ccd91eaf7a0eb98b37380b65c1d9c5342711d41c0b4d5b8d25d58031c13e2600efbc74765ba7a87b3293a             1134 main/binary-amd64/Packages.gz
- b2ee07f870ac25852d530f2ce0f1c86710fe86f1400c3d853cebf2b0d71e30f68aa536cf92582a1db6c2f5b4057ccf4b4b3a436e6764d57645c92e393ebb7d6f             4765 main/binary-arm64/Packages
- a151a2ba369371c6c1ae853c4d806daf7a9afe8b1c590434286a57b8f6c38946be94170bcf4703396282ff8449160a0ba100123bce3a8fec21012b8426d99668             1136 main/binary-arm64/Packages.gz
+ 235b724b6bd8baea317da16a96000d85f47ea1c97fc781ee3aaaf80edef68172c11065ef59746986d8882a964f75711a395d5f1eaebfc0806ba3cca9b893675d             5560 main/binary-amd64/Packages
+ 6925d4925cc1f66f93377f11e5beeaba1bd7b9bed12b827251d281371b079e6cc2365b2bcf127993969881f01121d51b17f10bda6679b60a42ab290d5bbddc5b             1247 main/binary-amd64/Packages.gz
+ 675aadc7f40d7c0509a2d2313ef956dce22601a269ba20da9cf37993386d7af0c36c82175a03443bb78627edbd4502cf1e63ef12fc045a089689ebe776531ef3             5560 main/binary-arm64/Packages
+ 47e6eaaf401092470735da255aeb2c2c68705d3d475c8e86a417311757ed05e52bf34b1f641688b78579033642ecdbd06dcd5f7fd7b1849cfd79bef73bb96671             1249 main/binary-arm64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYIAB0WIQRFKVzUux06I58MBqqL9Bk0z6ZmZwUCaxFZ8wAKCRCL9Bk0z6Zm
-Z/i/AQDt9jj8XD5yrqbRue3YPxeqA5WmYwoeOlYxO9F0bEQ9oAD9Hh3dACV3MqNE
-jXW/2WMHZEa76qL9TRu/UV1UIntSwws=
-=q+1L
+iHUEARYIAB0WIQRFKVzUux06I58MBqqL9Bk0z6ZmZwUCaybGQAAKCRCL9Bk0z6Zm
+Z1DnAQDn5uKx3uzLbfGkJXIldk/HvcTgOr5e/sJTTXBbf8f7xgD/bYd2I/cSvELS
+odnsx1W4oZwSCs6cHA7CoC/r6ezmaAw=
+=l9fa
 -----END PGP SIGNATURE-----
