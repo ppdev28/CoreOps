@@ -1,5 +1,14 @@
 # Codex Handoff
 
+## Importación de discos de VM — 2026-12-19
+
+Release `v0.1.7` (`0409b30`) publicada en GitHub y APT (`gh-pages`
+`2ff3379`, Valid-Until **2027-01-02 19:11 UTC**). Renovar con `--previous
+dist/releases/v0.1.7/repository` y conservar los archivos de portada de
+`apt/`. `ppserver` ejecuta 0.1.7. El disco de Kali sigue en
+`~/Downloads` sin VM definida: el usuario puede importarlo desde la UI.
+Pendientes: borrado de VMs, consola web y cloud-init.
+
 ## Máquinas virtuales — 2026-12-19
 
 `e7457c3` en `develop` añade la creación sencilla de VMs (admin). La

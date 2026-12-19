@@ -1,5 +1,26 @@
 # Current State
 
+## Importación de discos de VM y Go 1.26.12 — 2026-12-19
+
+CoreOps 0.1.7 (`0409b30`) permite en **Create VM** importar un disco qcow2 o
+raw sin uso de un pool libvirt, en su ubicación y con firmware BIOS o UEFI.
+También compila con Go 1.26.12 y `x/net` 0.64.0 (GO-2026-7049, 7051 y 7052);
+`govulncheck` no encuentra llamadas vulnerables.
+[Máquinas virtuales](modules/virtual-machines.md#importar-un-disco-existente--2026-12-19).
+
+Validado con Go test/vet, `govulncheck`, formato, fronteras y 21 escenarios
+web de Applications y Operations. La imagen real de Kali 2026.3 en
+`~/Downloads` se importó con BIOS y arrancó hasta el inicio de sesión; la VM
+de prueba se eliminó y el disco sigue intacto. La cuenta `coreops` lista ese
+disco. Para ello se concedió a `libvirt-qemu` sólo paso por `/home/pepe`
+(ACL `--x`).
+
+La release `v0.1.7` referencia `0409b30`; `gh-pages` en `2ff3379` con
+Valid-Until **2027-01-02 19:11 UTC**. `ppserver` actualizó por APT; los
+hashes amd64 y arm64 coinciden con la release y `/api/v1/health/live`
+confirma `0409b30`. Los sockets de Files siguen activos.
+[CoreOps 0.1.7](https://github.com/ppdev28/CoreOps/releases/tag/v0.1.7).
+
 ## Creación sencilla de máquinas virtuales — 2026-12-19
 
 CoreOps 0.1.6 (`e7457c3`) añade **Virtual machines → Create VM** para admin:
