@@ -1,5 +1,22 @@
 # Current State
 
+## Creación sencilla de máquinas virtuales — 2026-12-19
+
+CoreOps 0.1.6 (`e7457c3`) añade **Virtual machines → Create VM** para admin:
+nombre, ISO de un pool libvirt (o disco vacío), sistema Linux/Windows/Other y
+tamaño Small/Medium/Large/Custom. El backend crea un qcow2 en el pool
+`default`, define un dominio UEFI q35 y lo arranca si se pide.
+[Máquinas virtuales](modules/virtual-machines.md).
+
+Validado con Go test/vet, formato, fronteras y `virt-xml-validate` de los
+XML. La suite web pasó 180 de 182; los dos escenarios de teléfono fallaban por
+la cabecera y pasaron, junto con Applications y Operations, tras corregirla. Con la cuenta `coreops` en
+`ppserver` se crearon y arrancaron una VM Linux y otra Windows con ISO,
+Secure Boot y TPM, y se borraron después. El paquete
+`dist/packages/coreops_0.1.6_amd64.deb` se instaló con `dpkg -i` y
+`/api/v1/health/live` confirma 0.1.6. **No** se ha publicado en GitHub ni
+en APT: el índice firmado caducó el 2026-12-17 y requiere la frase de paso.
+
 ## Procesos y árbol de espacio ocupado — 2026-12-03
 
 CoreOps 0.1.5 en `develop` incorpora **Monitoring → Processes** para

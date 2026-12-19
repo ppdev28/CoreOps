@@ -1,5 +1,14 @@
 # Codex Handoff
 
+## Máquinas virtuales — 2026-12-19
+
+`e7457c3` en `develop` añade la creación sencilla de VMs (admin). Sin tag ni
+push. El servidor ejecuta 0.1.6 instalado desde el `.deb` local. Para
+publicarla: tag `v0.1.6`, paquetes amd64/arm64 y nueva generación APT con
+`--previous dist/releases/v0.1.5/repository`; esto renueva también el
+Valid-Until caducado (2026-12-17). Pendientes del módulo: borrado de VMs,
+consola web y cloud-init. [Guía](modules/virtual-machines.md).
+
 ## Procesos y uso de disco — 2026-12-03
 
 `feature/processes-storage-tree` parte de `develop` en `0502a7a`.
