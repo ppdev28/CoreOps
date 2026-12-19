@@ -1,6 +1,6 @@
 module github.com/ppdev28/CoreOps/backend
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/containerd/errdefs v1.0.0
@@ -11,7 +11,7 @@ require (
 	github.com/moby/moby/api v1.52.0
 	github.com/moby/moby/client v0.1.0
 	github.com/prometheus/client_golang v1.23.2
-	golang.org/x/sys v0.44.0
+	golang.org/x/sys v0.50.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
@@ -48,6 +48,6 @@ require (
 	go.opentelemetry.io/otel/metric v1.47.0 // indirect
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.2 // indirect
-	golang.org/x/net v0.43.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	google.golang.org/protobuf v1.36.8 // indirect
 )
