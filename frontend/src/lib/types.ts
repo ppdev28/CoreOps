@@ -239,6 +239,41 @@ export interface VirtualMachine {
   actionsAvailable?: boolean;
 }
 export type VirtualMachineAction = "start" | "shutdown";
+export interface VirtualMachineImage {
+  name: string;
+  path: string;
+  pool: string;
+}
+export interface VirtualMachineCreateOptions {
+  available: boolean;
+  reason?: string;
+  pool: string;
+  poolAvailableBytes: number;
+  images: VirtualMachineImage[];
+  networks: string[];
+  hostCpus: number;
+  hostMemoryMiB: number;
+  tpmAvailable: boolean;
+}
+export type VirtualMachineOS = "linux" | "windows" | "other";
+export interface CreateVirtualMachineInput {
+  name: string;
+  os: VirtualMachineOS;
+  vcpus: number;
+  memoryMiB: number;
+  diskGiB: number;
+  installImage: string;
+  network: string;
+  start: boolean;
+}
+export interface CreateVirtualMachineResult {
+  name: string;
+  diskPath: string;
+  started: boolean;
+  startError?: string;
+  display?: string;
+  warnings: string[];
+}
 export interface Toast {
   id: string;
   message: string;

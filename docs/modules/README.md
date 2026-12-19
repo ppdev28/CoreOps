@@ -14,6 +14,7 @@ Estas guías aplican a las rutas actuales indicadas y a sus futuras extracciones
 | Explorador de archivos y visor | `files*.go`, `lib/files.ts`, `FileExplorerView.tsx`, `FileViewer.tsx` | [Archivos](files.md) |
 | Enlaces públicos de archivos | `shares.go`, `SharesView.tsx`, helper opcional | [File sharing](file-sharing.md) |
 | Actualizaciones | `updates*.go`, `UpdatesView.tsx`, helper APT de deploy | [Updates](updates.md) |
+| Máquinas virtuales | `virtual_machines.go`, `virtual_machine_create.go`, `VirtualMachinesView.tsx`, `CreateVirtualMachineDialog.tsx` | [Máquinas virtuales](virtual-machines.md) |
 | Procesos Linux | `processes.go`, `ProcessMonitor.tsx` en Monitoring | [Procesos](processes.md) |
 | Uso de disco por directorio | `storage_usage.go`, `adapters/linuxusage`, `DiskUsageTree.tsx` | [Storage](storage.md) |
 | Históricos del host | `internal/monitoring`, `adapters/sysstat`, `lib/monitoring-history.ts` | [Históricos](monitoring-history.md) |

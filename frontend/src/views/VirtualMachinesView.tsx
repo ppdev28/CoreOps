@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   MonitorCog,
   Play,
+  Plus,
   RefreshCw,
   Square,
 } from "lucide-react";
@@ -15,6 +16,7 @@ import type {
   VirtualMachineAction,
 } from "../lib/types";
 import { Btn, Card } from "../components/ui";
+import CreateVirtualMachineDialog from "../components/CreateVirtualMachineDialog";
 
 function machineState(machine: VirtualMachine) {
   return typeof machine.state === "string" ? machine.state.trim() : "Unknown";
@@ -111,6 +113,8 @@ export default function VirtualMachinesView({
 }) {
   const role = getSession()?.user.role;
   const canOperate = role === "admin" || role === "operator";
+  const canCreate = role === "admin";
+  const [creating, setCreating] = useState(false);
   const [machines, setMachines] = useState<VirtualMachine[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -183,7 +187,13 @@ export default function VirtualMachinesView({
   return (
     <div style={{ padding: "22px 24px", width: "100%", maxWidth: 1400 }}>
       <div
-        style={{ display: "flex", alignItems: "flex-start", marginBottom: 18 }}
+        style={{
+          display: "flex",
+          alignItems: "flex-start",
+          flexWrap: "wrap",
+          gap: 10,
+          marginBottom: 18,
+        }}
       >
         <div>
           <h1
@@ -200,17 +210,42 @@ export default function VirtualMachinesView({
             QEMU / libvirt virtual machines available on the system connection.
           </p>
         </div>
-        <Btn
-          size="sm"
-          variant="ghost"
-          icon={<RefreshCw size={12} />}
-          disabled={loading || refreshing}
-          onClick={() => void load(true)}
-          style={{ marginLeft: "auto" }}
+        <div
+          style={{ display: "flex", gap: 8, marginLeft: "auto", flexShrink: 0 }}
         >
-          {refreshing ? "Refreshing…" : "Refresh"}
-        </Btn>
+          <Btn
+            size="sm"
+            variant="ghost"
+            icon={<RefreshCw size={12} />}
+            disabled={loading || refreshing}
+            onClick={() => void load(true)}
+          >
+            {refreshing ? "Refreshing…" : "Refresh"}
+          </Btn>
+          {canCreate && (
+            <Btn
+              size="sm"
+              variant="primary"
+              icon={<Plus size={12} />}
+              onClick={() => setCreating(true)}
+            >
+              Create VM
+            </Btn>
+          )}
+        </div>
       </div>
+      {creating && (
+        <CreateVirtualMachineDialog
+          onClose={() => setCreating(false)}
+          onCreated={async (result) => {
+            addToast(
+              `${result.name} created${result.started ? " and started" : ""}`,
+              "success",
+            );
+            await load(true);
+          }}
+        />
+      )}
 
       {canOperate &&
         machines.some((machine) => machine.actionsAvailable === false) && (

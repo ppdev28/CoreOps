@@ -27,6 +27,7 @@ Desde `backend/`: `go test ./...` valida OpenAPI y respuestas reales de handlers
 
 Desde `frontend/`: `pnpm check:boundaries`, `pnpm format:check`, `pnpm build`, `pnpm test:ui`. El build incluye los DTOs de este directorio por importación de tipos; ejecutar desde un checkout que incluya `api/` y `frontend/`. CI ejecuta contrato y controles de dependencias. No es validación automática de todo endpoint legacy ni generación de clientes.
 
+- GET `/api/v1/virtual-machines/create-options` y POST `/api/v1/virtual-machines` (admin, desde 0.1.6) crean invitados libvirt sencillos. DTOs en `frontend/src/lib/types.ts`; contrato, validación y límites en [Máquinas virtuales](../docs/modules/virtual-machines.md). Fuera del OpenAPI parcial.
 
 ## Services — permiso explícito (2026-11-23)
 

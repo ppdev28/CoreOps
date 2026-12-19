@@ -27,6 +27,9 @@ import type {
   UpdateJob,
   AppService,
   VirtualMachine,
+  VirtualMachineCreateOptions,
+  CreateVirtualMachineInput,
+  CreateVirtualMachineResult,
 } from "./types";
 import type { MonitoringOverview } from "./monitoring";
 type ApiApplication = {
@@ -355,6 +358,27 @@ export async function fixSecurityItem(item: "auto-updates"): Promise<void> {
 }
 export async function getVirtualMachines(): Promise<VirtualMachine[]> {
   return request("/virtual-machines");
+}
+export async function getVirtualMachineCreateOptions(): Promise<VirtualMachineCreateOptions> {
+  return request("/virtual-machines/create-options");
+}
+export async function createVirtualMachine(
+  input: CreateVirtualMachineInput,
+): Promise<CreateVirtualMachineResult> {
+  const result = await request<CreateVirtualMachineResult>(
+    "/virtual-machines",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!result || result.name !== input.name)
+    throw new Error("CoreOps API returned an invalid virtual machine response");
+  return {
+    ...result,
+    warnings: Array.isArray(result.warnings) ? result.warnings : [],
+  };
 }
 export async function runVirtualMachineAction(
   name: string,

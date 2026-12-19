@@ -330,3 +330,73 @@ test("read-only Libvirt inventory remains visible when VM controls lack permissi
   ).toBeDisabled();
   await expect(page.getByText(/coreops-setup --add libvirt/)).toBeVisible();
 });
+
+test("admin creates a virtual machine with a size preset and ISO", async ({
+  page,
+}) => {
+  await mockDashboard(page);
+  let created: Record<string, unknown> | null = null;
+  await page.route("**/api/v1/virtual-machines", (route) => {
+    if (route.request().method() === "POST") {
+      created = route.request().postDataJSON();
+      return route.fulfill({
+        status: 201,
+        json: {
+          name: "win-lab",
+          diskPath: "/var/lib/libvirt/images/win-lab.qcow2",
+          started: true,
+          display: "vnc://127.0.0.1:0",
+          warnings: [],
+        },
+      });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.route("**/api/v1/virtual-machines/create-options", (route) =>
+    route.fulfill({
+      json: {
+        available: true,
+        pool: "default",
+        poolAvailableBytes: 50 * 2 ** 30,
+        images: [
+          {
+            name: "win11-es.iso",
+            path: "/var/lib/libvirt/images/win11-es.iso",
+            pool: "default",
+          },
+        ],
+        networks: ["default"],
+        hostCpus: 8,
+        hostMemoryMiB: 16000,
+        tpmAvailable: true,
+      },
+    }),
+  );
+  await page.goto("/");
+  await nav(page, "Virtual machines");
+  await page.getByRole("button", { name: "Create VM", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Create virtual machine" });
+  await dialog.getByLabel("Name").fill("win-lab");
+  await dialog
+    .getByLabel("Installation media")
+    .selectOption("/var/lib/libvirt/images/win11-es.iso");
+  await expect(dialog.getByRole("radio", { name: "Windows" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(
+    dialog.getByText(/2 vCPU · 4 GiB RAM · 64 GiB disk/),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Create and start" }).click();
+  await expect(dialog.getByText("win-lab created")).toBeVisible();
+  expect(created).toEqual({
+    name: "win-lab",
+    os: "windows",
+    vcpus: 2,
+    memoryMiB: 4096,
+    diskGiB: 64,
+    installImage: "/var/lib/libvirt/images/win11-es.iso",
+    network: "default",
+    start: true,
+  });
+});

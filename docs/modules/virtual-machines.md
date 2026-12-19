@@ -1,0 +1,54 @@
+# Máquinas virtuales
+
+**Virtual machines** lista los invitados de `qemu:///system` con su estado y
+permite arrancarlos o apagarlos (operator/admin) cuando la capacidad `libvirt`
+está activa. Desde 0.1.6 el rol admin dispone de **Create VM**, un diálogo
+con pocas opciones pensado para crear un invitado en segundos.
+
+## Creación sencilla — 2026-12-19
+
+Campos: nombre, medio de instalación (ISO de un pool de libvirt o disco vacío),
+sistema operativo (Linux, Windows u Other, deducido del nombre de la ISO) y un
+tamaño predefinido. Small = 1 vCPU, 2 GiB de RAM y 20 GiB. Medium = 2 vCPU,
+4 GiB y 40 GiB. Large = 4 vCPU, 8 GiB y 80 GiB. Custom permite fijar los tres
+valores. Windows usa al menos 64 GiB. La red sólo se muestra si hay varias
+redes activas y, por defecto, se arranca la máquina al crearla.
+
+`GET /api/v1/virtual-machines/create-options` y `POST /api/v1/virtual-machines`
+son sólo admin. Las opciones informan de las ISO de pools `dir` activos, las
+redes activas, CPU y memoria del host, espacio libre del pool `default` y si
+existe `swtpm`. Si falta acceso de gestión a libvirt, el pool `default` o una
+red, devuelven `available: false` con el motivo y el diálogo no permite crear.
+
+El backend valida el cuerpo JSON estricto (16 KiB), el nombre
+(`[A-Za-z0-9][A-Za-z0-9_.-]{0,62}`), CPU hasta los del host, memoria entre
+256 MiB y la total del host, disco de 1 a 4096 GiB, y que la ISO y la red
+pertenezcan a las listas obtenidas de libvirt en la misma petición. No se
+aceptan rutas arbitrarias. Una sola creación a la vez (409 si hay otra).
+El audit registra nombre, sistema y recursos.
+
+Pasos: `vol-create-as` de un qcow2 `<nombre>.qcow2` en el pool `default`,
+`define` de un XML generado con `encoding/xml` y `start` opcional. Si el
+nombre o el volumen ya existen responde 409. Si `define` falla, el volumen se
+borra. Si falla el arranque, la máquina queda creada y la respuesta incluye
+`startError`. El disco es thin-provisioned: se avisa si supera el espacio libre.
+
+Plantilla del dominio: KVM, q35, UEFI con selección automática de firmware,
+CPU `host-passthrough`, disco con `boot order` 1 y CD-ROM SATA de sólo lectura
+con orden 2, para que el instalador arranque mientras el disco esté vacío.
+VNC escucha sólo en `127.0.0.1`; la respuesta indica la dirección de
+`domdisplay` para abrirla con virt-manager o un túnel SSH. Linux y Other usan
+virtio (disco, red, vídeo, RNG y canal del agente QEMU). Windows usa disco
+SATA y red e1000e para instalar sin drivers adicionales, Secure Boot, SMM,
+enlightenments Hyper-V, reloj local y TPM 2.0 emulado si `swtpm` existe.
+
+Sólo hosts x86_64. No se incluyen todavía: borrado de máquinas, consola web,
+cloud-init, plantillas ni discos en otros pools.
+
+## Validación
+
+`virtual_machine_create_test.go` cubre opciones con un `virsh` simulado,
+validación, XML por sistema, conflictos, rutas arbitrarias, limpieza del
+volumen y fallo de arranque. Los XML generados se validaron con
+`virt-xml-validate`. El escenario web `admin creates a virtual machine`
+comprueba la deducción de Windows por ISO, el tamaño y el cuerpo enviado.
