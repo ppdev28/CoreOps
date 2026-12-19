@@ -14,7 +14,11 @@ Fronteras: navegador/WebView → red/proxy TLS → HTTP/auth → capacidad → a
 
 La entrega compila con Go 1.26.12 y `golang.org/x/net` 0.64.0, que corrigen
 GO-2026-7049, GO-2026-7051 y GO-2026-7052 detectados por `govulncheck` tras
-publicar 0.1.6. `govulncheck` vuelve a no encontrar llamadas vulnerables.
+publicar 0.1.6. `govulncheck` vuelve a no encontrar llamadas vulnerables. Después, en
+`develop`, Vite pasa a 8.3.7 (servidor de desarrollo expuesto en red) y los
+overrides fijan `cross-spawn` 7.1.1, `semver` 7.8.6 y `minimatch` 11.0.10 para
+el CLI de Capacitor. Son dependencias de desarrollo, fuera del paquete 0.1.7;
+`pnpm audit` queda sin avisos.
 
 La creación e importación de VMs es sólo admin y usa la capacidad `libvirt`
 existente. El backend nunca acepta rutas libres: la ISO, el disco importado y
