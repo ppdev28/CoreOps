@@ -1,5 +1,17 @@
 # Codex Handoff
 
+## Edición de VMs y release 0.1.8 — 2026-12-21
+
+Release `v0.1.8` (`6e072b6`) publicada en GitHub y APT (`gh-pages`
+`491e015`, Valid-Until **2027-01-04 13:36 UTC**). Renovar con `--previous
+dist/releases/v0.1.8/repository` y conservar los archivos de portada de
+`apt/` (`index.html`, `fingerprint.txt`, `install-from-apt.py`). La firma usa
+la subclave del almacén `~/.local/share/coreops-signing/apt-sign`. `ppserver`
+ejecuta 0.1.8 (`/api/v1/health/live` → `6e072b6`). Nuevos endpoints admin
+`GET`/`PUT /api/v1/virtual-machines/{name}/config` para editar recursos y
+ajustes de una VM. Pendientes: borrado de VMs, consola web y cloud-init.
+
+
 ## Importación de discos de VM — 2026-12-19
 
 Release `v0.1.7` (`0409b30`) publicada en GitHub y APT (`gh-pages`

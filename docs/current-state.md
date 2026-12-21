@@ -1,5 +1,24 @@
 # Current State
 
+## Editar una VM existente y despliegue 0.1.8 — 2026-12-21
+
+CoreOps 0.1.8 (`6e072b6`) añade **Virtual machines → Settings** para admin:
+una pantalla que ajusta vCPUs, vCPUs máximas, memoria, memoria máxima,
+autoarranque, título y descripción de una VM ya creada. Endpoints
+`GET`/`PUT /api/v1/virtual-machines/{name}/config` (admin, auditados) leen y
+aplican la configuración vía `virsh`, validando límites contra la capacidad
+del host y avisando cuando un cambio de máximos requiere reinicio.
+[Máquinas virtuales](modules/virtual-machines.md#editar-una-vm-existente--2026-12-21).
+
+Validado con `go test ./...`, vet, formato y fronteras del backend, build del
+frontend y la suite web de dashboard (95 pruebas, incluida la nueva edición de
+VM). La release `v0.1.8` referencia `6e072b6`; `gh-pages` en `491e015` con
+Valid-Until **2027-01-04 13:36 UTC** (retiene 0.1.0–0.1.7 con `--previous`).
+`ppserver` actualizó por APT de 0.1.7 a 0.1.8; el binario y
+`/api/v1/health/live` confirman `6e072b6`.
+[CoreOps 0.1.8](https://github.com/ppdev28/CoreOps/releases/tag/v0.1.8).
+
+
 ## Importación de discos de VM y Go 1.26.12 — 2026-12-19
 
 CoreOps 0.1.7 (`0409b30`) permite en **Create VM** importar un disco qcow2 o
