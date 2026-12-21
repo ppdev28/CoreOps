@@ -64,9 +64,39 @@ QEMU (`libvirt-qemu`) necesita poder atravesar la carpeta del disco. En
 arranque falla por permisos, la VM queda definida y la respuesta incluye
 `startError`.
 
+## Editar una VM existente — 2026-12-21
+
+Desde 0.1.8 cada máquina de la lista tiene un botón **Settings** (sólo admin)
+que abre un diálogo para ajustar su configuración persistente. `GET
+/api/v1/virtual-machines/{name}/config` (admin) lee la definición inactiva con
+`virsh dumpxml --inactive` y `dominfo`: vCPUs actuales y máximas, memoria
+actual y máxima (convertidas a MiB según la unidad del XML), autostart,
+persistencia, estado, título y descripción, además de los límites del host
+(`hostCpus`, `hostMemoryMiB`). `PUT /api/v1/virtual-machines/{name}/config`
+(admin) aplica sólo los campos presentes en el cuerpo (punteros opcionales).
+
+La validación exige `1 ≤ vCPUs ≤ máx ≤ CPUs del host` y `256 MiB ≤ memoria ≤
+máx ≤ total del host`. Los cambios se aplican con `--config` (definición
+persistente) respetando el orden para que el valor actual nunca supere el
+máximo: al subir se fija primero el máximo y luego el actual; al bajar, al
+revés. Con la VM encendida, los valores *actuales* de CPU y memoria se
+intentan también en vivo (`--live`, best-effort) y los *máximos* se avisan
+como pendientes de reinicio. `autostart` usa `virsh autostart [--disable]`;
+`title` y `description` usan `virsh desc --config`. Sólo se editan dominios
+persistentes; los transitorios se rechazan. La operación comparte el mutex de
+creación (`vmCreateMu`) para serializar cambios en libvirt y registra auditoría
+con el resumen de los valores objetivo.
+
+No se editan todavía: discos, interfaces de red, firmware ni dispositivos; para
+eso sigue siendo necesario `virsh edit` o virt-manager.
+
 ## Validación
 
-`virtual_machine_create_test.go` cubre opciones con un `virsh` simulado,
+`virtual_machine_config_test.go` cubre la conversión de unidades de memoria, el
+parseo de `dumpxml`/`dominfo`, el rechazo de valores fuera de rango, las
+actualizaciones parciales y el orden de las llamadas a `virsh` (máximo antes que
+actual al subir). `virtual_machine_create_test.go` cubre opciones con un `virsh`
+simulado,
 validación, XML por sistema, conflictos, rutas arbitrarias, limpieza del
 volumen y fallo de arranque. Los XML generados se validaron con
 `virt-xml-validate`. El escenario web `admin creates a virtual machine`

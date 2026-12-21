@@ -30,6 +30,9 @@ import type {
   VirtualMachineCreateOptions,
   CreateVirtualMachineInput,
   CreateVirtualMachineResult,
+  VirtualMachineConfig,
+  UpdateVirtualMachineConfigInput,
+  UpdateVirtualMachineConfigResult,
 } from "./types";
 import type { MonitoringOverview } from "./monitoring";
 type ApiApplication = {
@@ -377,6 +380,28 @@ export async function createVirtualMachine(
     throw new Error("CoreOps API returned an invalid virtual machine response");
   return {
     ...result,
+    warnings: Array.isArray(result.warnings) ? result.warnings : [],
+  };
+}
+export async function getVirtualMachineConfig(
+  name: string,
+): Promise<VirtualMachineConfig> {
+  return request(`/virtual-machines/${encodeURIComponent(name)}/config`);
+}
+export async function updateVirtualMachineConfig(
+  name: string,
+  input: UpdateVirtualMachineConfigInput,
+): Promise<UpdateVirtualMachineConfigResult> {
+  const result = await request<UpdateVirtualMachineConfigResult>(
+    `/virtual-machines/${encodeURIComponent(name)}/config`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+  );
+  return {
+    config: result.config,
     warnings: Array.isArray(result.warnings) ? result.warnings : [],
   };
 }

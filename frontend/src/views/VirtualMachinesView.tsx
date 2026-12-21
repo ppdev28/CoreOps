@@ -5,6 +5,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Settings2,
   Square,
 } from "lucide-react";
 import { T } from "../lib/tokens";
@@ -17,6 +18,7 @@ import type {
 } from "../lib/types";
 import { Btn, Card } from "../components/ui";
 import CreateVirtualMachineDialog from "../components/CreateVirtualMachineDialog";
+import EditVirtualMachineDialog from "../components/EditVirtualMachineDialog";
 
 function machineState(machine: VirtualMachine) {
   return typeof machine.state === "string" ? machine.state.trim() : "Unknown";
@@ -65,12 +67,16 @@ function MachineRow({
   machine,
   busy,
   canOperate,
+  canEdit,
   onAction,
+  onEdit,
 }: {
   machine: VirtualMachine;
   busy: string | null;
   canOperate: boolean;
+  canEdit: boolean;
   onAction: (machine: VirtualMachine, action: VirtualMachineAction) => void;
+  onEdit: (machine: VirtualMachine) => void;
 }) {
   const running = isRunning(machine);
   const actionBusy = busy === machine.name;
@@ -88,19 +94,38 @@ function MachineRow({
       <td style={{ padding: "13px 16px" }}>
         <StateBadge machine={machine} />
       </td>
-      <td style={{ padding: "9px 16px", textAlign: "right", width: 150 }}>
-        <Btn
-          size="sm"
-          variant="secondary"
-          disabled={
-            actionBusy || !canOperate || machine.actionsAvailable === false
-          }
-          onClick={() => onAction(machine, running ? "shutdown" : "start")}
-          icon={running ? <Square size={12} /> : <Play size={12} />}
-          style={{ borderColor: T.accent, color: T.accent }}
+      <td style={{ padding: "9px 16px", textAlign: "right", width: 230 }}>
+        <div
+          style={{
+            display: "inline-flex",
+            gap: 8,
+            justifyContent: "flex-end",
+          }}
         >
-          {actionBusy ? "Working…" : running ? "Shutdown" : "Run"}
-        </Btn>
+          {canEdit && (
+            <Btn
+              size="sm"
+              variant="secondary"
+              disabled={actionBusy || machine.actionsAvailable === false}
+              onClick={() => onEdit(machine)}
+              icon={<Settings2 size={12} />}
+            >
+              Settings
+            </Btn>
+          )}
+          <Btn
+            size="sm"
+            variant="secondary"
+            disabled={
+              actionBusy || !canOperate || machine.actionsAvailable === false
+            }
+            onClick={() => onAction(machine, running ? "shutdown" : "start")}
+            icon={running ? <Square size={12} /> : <Play size={12} />}
+            style={{ borderColor: T.accent, color: T.accent }}
+          >
+            {actionBusy ? "Working…" : running ? "Shutdown" : "Run"}
+          </Btn>
+        </div>
       </td>
     </tr>
   );
@@ -114,7 +139,9 @@ export default function VirtualMachinesView({
   const role = getSession()?.user.role;
   const canOperate = role === "admin" || role === "operator";
   const canCreate = role === "admin";
+  const canEdit = role === "admin";
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const [machines, setMachines] = useState<VirtualMachine[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -240,6 +267,21 @@ export default function VirtualMachinesView({
           onCreated={async (result) => {
             addToast(
               `${result.name} created${result.started ? " and started" : ""}`,
+              "success",
+            );
+            await load(true);
+          }}
+        />
+      )}
+      {editing && (
+        <EditVirtualMachineDialog
+          name={editing}
+          onClose={() => setEditing(null)}
+          onUpdated={async (warnings) => {
+            addToast(
+              warnings.length
+                ? `${editing} updated — ${warnings[0]}`
+                : `${editing} updated`,
               "success",
             );
             await load(true);
@@ -428,7 +470,9 @@ export default function VirtualMachinesView({
                     machine={machine}
                     busy={busy}
                     canOperate={canOperate}
+                    canEdit={canEdit}
                     onAction={handleAction}
+                    onEdit={(m) => setEditing(m.name)}
                   />
                 ))}
               </tbody>

@@ -121,6 +121,8 @@ func (a *API) routes(auth *AuthStore, audit *AuditLog) http.Handler {
 	handle("GET /api/v1/virtual-machines", RoleViewer, a.listVirtualMachines)
 	handle("GET /api/v1/virtual-machines/create-options", RoleAdmin, a.virtualMachineCreateOptions)
 	handle("POST /api/v1/virtual-machines", RoleAdmin, a.createVirtualMachine)
+	handle("GET /api/v1/virtual-machines/{name}/config", RoleAdmin, a.virtualMachineConfig)
+	handle("PUT /api/v1/virtual-machines/{name}/config", RoleAdmin, a.updateVirtualMachineConfig)
 	handle("POST /api/v1/virtual-machines/{name}/{action}", RoleOperator, a.virtualMachineAction)
 	handle("GET /api/v1/services", RoleViewer, a.listServices)
 	handle("POST /api/v1/services/{name}/start", RoleOperator, a.serviceAction(auth, audit, "start"))

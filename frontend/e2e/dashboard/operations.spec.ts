@@ -475,3 +475,67 @@ test("admin imports an existing qcow2 disk as a BIOS virtual machine", async ({
     start: true,
   });
 });
+
+test("admin edits an existing virtual machine's settings", async ({ page }) => {
+  await mockDashboard(page);
+  let updated: Record<string, unknown> | null = null;
+  await page.route("**/api/v1/virtual-machines", (route) =>
+    route.fulfill({
+      json: [{ name: "demo", state: "shut off", connection: "System" }],
+    }),
+  );
+  await page.route("**/api/v1/virtual-machines/demo/config", (route) => {
+    if (route.request().method() === "PUT") {
+      updated = route.request().postDataJSON();
+      return route.fulfill({
+        json: {
+          config: {
+            name: "demo",
+            state: "shut off",
+            running: false,
+            persistent: true,
+            vcpus: 4,
+            maxVcpus: 4,
+            memoryMiB: 2048,
+            maxMemoryMiB: 4096,
+            autostart: true,
+            title: "",
+            description: "",
+            hostCpus: 8,
+            hostMemoryMiB: 16000,
+          },
+          warnings: [],
+        },
+      });
+    }
+    return route.fulfill({
+      json: {
+        name: "demo",
+        state: "shut off",
+        running: false,
+        persistent: true,
+        vcpus: 2,
+        maxVcpus: 4,
+        memoryMiB: 2048,
+        maxMemoryMiB: 4096,
+        autostart: false,
+        title: "",
+        description: "",
+        hostCpus: 8,
+        hostMemoryMiB: 16000,
+      },
+    });
+  });
+  await page.goto("/");
+  await nav(page, "Virtual machines");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Virtual machine settings" });
+  await expect(dialog.getByLabel("vCPUs", { exact: true })).toHaveValue("2");
+  await dialog.getByLabel("vCPUs", { exact: true }).fill("4");
+  await dialog
+    .getByLabel("Start automatically when the host boots")
+    .check();
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(dialog.getByText("demo updated")).toBeVisible();
+  expect(updated).toEqual({ vcpus: 4, autostart: true });
+});

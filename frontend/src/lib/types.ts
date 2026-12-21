@@ -284,6 +284,35 @@ export interface CreateVirtualMachineResult {
   display?: string;
   warnings: string[];
 }
+export interface VirtualMachineConfig {
+  name: string;
+  state: string;
+  running: boolean;
+  persistent: boolean;
+  vcpus: number;
+  maxVcpus: number;
+  memoryMiB: number;
+  maxMemoryMiB: number;
+  autostart: boolean;
+  title: string;
+  description: string;
+  display?: string;
+  hostCpus: number;
+  hostMemoryMiB: number;
+}
+export interface UpdateVirtualMachineConfigInput {
+  vcpus?: number;
+  maxVcpus?: number;
+  memoryMiB?: number;
+  maxMemoryMiB?: number;
+  autostart?: boolean;
+  title?: string;
+  description?: string;
+}
+export interface UpdateVirtualMachineConfigResult {
+  config: VirtualMachineConfig;
+  warnings: string[];
+}
 export interface Toast {
   id: string;
   message: string;
